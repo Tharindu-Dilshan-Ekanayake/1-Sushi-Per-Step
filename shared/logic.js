@@ -1,34 +1,39 @@
 import {
   AD_REWARDS,
   AWAY,
-  BODIES,
-  BODY_INDEX,
-  bodyById,
-  CLIMB_RATIO,
+  BASE_POWER,
+  BOOSTS,
+  CARTS,
   DAILY_REWARDS,
   DAY_MS,
   dayNumber,
-  gripForLevel,
+  EGGS,
   HAT_IDS,
-  legsForLevel,
-  MAX_LEVEL,
+  levelCap,
   PASSES,
+  PET_INDEX,
+  PET_SLOTS,
+  PET_STARS,
+  petById,
   PLAYTIME_REWARDS,
-  priceOf,
   PRODUCTS,
-  rebirthLevel,
+  PUSH_XP,
+  RICE_INDEX,
+  RICH,
+  riceById,
+  RICES,
   rebirthMultiplier,
-  STEP_INTERVAL,
-  STEP_XP,
-  TREADMILLS,
+  throwMetres,
+  TRAIN_INTERVAL,
+  TRAIN_POWER,
   TUTORIAL,
-  walkSpeedForLevel,
   xpForLevel,
+  zoneAt,
+  ZONES,
 } from './balance.js'
-import { formatFull, formatNumber } from './format.js'
-import { earned, knob } from './knobs.js'
-import { cleanQuests, noQuests, QUEST_BONUS, QUEST_CLIMBS, rollQuests } from './quests.js'
-import { STAGES } from './world.js'
+import { formatNumber } from './format.js'
+import { earned } from './knobs.js'
+import { cleanQuests, noQuests, QUEST_BONUS, QUEST_THROWS, rollQuests } from './quests.js'
 
 /**
  * The rules, as functions over a player's profile (a plain JSON object). Mutating
@@ -37,8 +42,8 @@ import { STAGES } from './world.js'
  * `session` is the per-connection state that is never saved.
  */
 
-/** Saves from before version 2 are the arm-launch game's: nothing in them fits this one. */
-export const PROFILE_VERSION = 2
+/** Saves from before version 3 are the centipede game's: nothing in them fits this one. */
+export const PROFILE_VERSION = 3
 
 export function createProfile(id, name) {
   return {
@@ -48,23 +53,30 @@ export function createProfile(id, name) {
     level: 1,
     /** Towards the next level; starts again from 0 each level. */
     xp: 0,
-    wins: 0,
+    power: BASE_POWER,
+    cash: 0,
     rebirths: 0,
-    bodies: ['classic'],
-    body: 'classic',
+    /** Grains on the sushi you're pushing; 0 = no sushi. */
+    rice: 0,
+    /** The rices owned, and the one rolled. */
+    rices: ['white'],
+    using: 'white',
+    /** How many of each pet you've hatched, and the ones walking with you. */
+    pets: {},
+    team: [],
     /** The hats owned, and the one worn ('' = none). */
     hats: [],
     hat: '',
     passes: {},
     /** When each boost runs out (ms since 1970). */
-    boosts: { xp: 0, wins: 0 },
+    boosts: { rice: 0, cash: 0, power: 0 },
     /** Daily rewards: how many days in a row were claimed, and the last day it was. */
     daily: { streak: 0, day: -1 },
     /** Today's quests and how far along they are (quests.js). */
     quests: noQuests(),
     tutorialStep: 0,
-    /** `bestStage` is how many stages you've been to the top of. */
-    stats: { totalWins: 0, playtime: 0, steps: 0, clears: 0, bestStage: 0 },
+    /** `best` is the furthest throw in metres, `bestPay` the most one has paid before any boost. */
+    stats: { totalCash: 0, totalRice: 0, playtime: 0, throws: 0, best: 0, bestPay: 0, hatched: 0 },
     lastSeen: 0,
   }
 }
@@ -76,21 +88,24 @@ export function normalizeProfile(raw, id, name) {
   const base = createProfile(id, name)
   if (!raw || typeof raw !== 'object' || raw.v !== PROFILE_VERSION) return base
   const p = { ...base, id, name: name || raw.name || base.name }
-  p.level = Math.min(MAX_LEVEL, whole(raw.level, 1))
-  p.xp = Math.min(whole(raw.xp), xpForLevel(p.level) - 1)
-  p.wins = whole(raw.wins)
   p.rebirths = whole(raw.rebirths)
-  const bodies = Array.isArray(raw.bodies) ? raw.bodies.filter((b) => b in BODY_INDEX) : []
-  p.bodies = [...new Set(['classic', ...bodies])]
-  p.body = p.bodies.includes(raw.body) ? raw.body : 'classic'
+  p.level = Math.min(levelCap(p.rebirths), whole(raw.level, 1))
+  p.xp = Math.min(whole(raw.xp), xpForLevel(p.level) - 1)
+  p.power = whole(raw.power, BASE_POWER)
+  p.cash = whole(raw.cash)
+  p.rice = whole(raw.rice)
+  p.rices = RICES.map((r) => r.id).filter((r) => r === 'white' || (Array.isArray(raw.rices) && raw.rices.includes(r)))
+  p.using = p.rices.includes(raw.using) ? raw.using : 'white'
+  p.pets = Object.fromEntries(Object.entries(raw.pets && typeof raw.pets === 'object' ? raw.pets : {}).filter(([k, n]) => Object.hasOwn(PET_INDEX, k) && whole(n) > 0).map(([k, n]) => [k, whole(n)]))
+  p.team = [...new Set(Array.isArray(raw.team) ? raw.team : [])].filter((k) => p.pets[k]).slice(0, PET_SLOTS)
   p.hats = HAT_IDS.filter((h) => Array.isArray(raw.hats) && raw.hats.includes(h))
   p.hat = p.hats.includes(raw.hat) ? raw.hat : ''
   p.passes = Object.fromEntries(PASSES.filter((pass) => raw.passes?.[pass] === true).map((pass) => [pass, true]))
-  p.boosts = { xp: whole(raw.boosts?.xp), wins: whole(raw.boosts?.wins) }
+  p.boosts = Object.fromEntries(BOOSTS.map((b) => [b, whole(raw.boosts?.[b])]))
   p.daily = { streak: whole(raw.daily?.streak), day: Number.isInteger(raw.daily?.day) ? raw.daily.day : -1 }
   p.quests = cleanQuests(raw.quests)
   p.stats = Object.fromEntries(Object.keys(base.stats).map((k) => [k, Math.max(0, Number(raw.stats?.[k]) || 0)]))
-  p.tutorialStep = p.rebirths > 0 || p.bodies.length > 1 ? TUTORIAL.length : Math.min(TUTORIAL.length, whole(raw.tutorialStep))
+  p.tutorialStep = p.rebirths > 0 ? TUTORIAL.length : Math.min(TUTORIAL.length, whole(raw.tutorialStep))
   p.lastSeen = whole(raw.lastSeen)
   return p
 }
@@ -99,104 +114,161 @@ export function createSession(now) {
   return { start: now, playtimeClaimed: [], adAt: {} }
 }
 
-// --- What a player can do -----------------------------------------------------------
-
 export const isBoostActive = (profile, kind, now) => (profile.boosts[kind] || 0) > now
+const doubled = (profile, pass, kind, now) => (profile.passes[pass] ? 2 : 1) * (isBoostActive(profile, kind, now) ? 2 : 1)
 
-export const legsOf = (profile) => legsForLevel(profile.level) + (bodyById(profile.body).legs || 0)
-export const legsAtLevel = (profile, level) => legsForLevel(level) + (bodyById(profile.body).legs || 0)
-/** Body segments, one per pair of legs. */
-export const segmentsOf = (profile) => legsOf(profile) / 2
-export const gripAtLevel = (profile, level) => Math.round(gripForLevel(level) * (bodyById(profile.body).grip || 1) * knob('gripBoost'))
-export const gripOf = (profile) => gripAtLevel(profile, profile.level)
-export const walkSpeedOf = (profile) => walkSpeedForLevel(profile.level) * (bodyById(profile.body).speed || 1)
-export const climbSpeedOf = (profile) => walkSpeedOf(profile) * CLIMB_RATIO
+// --- Levels -----------------------------------------------------------------------
 
-/** XP of one step: every pair of legs, the body's bonus, and everything that multiplies. */
-export function stepXp(profile, now) {
-  const base = (legsOf(profile) / 2) * (STEP_XP + bodyById(profile.body).xp)
-  return Math.round(base * rebirthMultiplier(profile.rebirths) * (profile.passes.trainX2 ? 2 : 1) * (isBoostActive(profile, 'xp', now) ? 2 : 1))
-}
+export const atCap = (profile) => profile.level >= levelCap(profile.rebirths)
 
-/** Adds XP; returns { gain, levels } with how many levels it was worth. */
+/** Adds XP up to the level cap; returns how many levels it was worth. */
 export function addXp(profile, amount) {
-  const gain = earned('xp', Math.max(0, Math.round(amount)))
-  profile.xp += gain
+  profile.xp += Math.max(0, Math.round(amount))
+  const cap = levelCap(profile.rebirths)
   let levels = 0
-  while (profile.level < MAX_LEVEL && profile.xp >= xpForLevel(profile.level)) {
+  while (profile.level < cap && profile.xp >= xpForLevel(profile.level)) {
     profile.xp -= xpForLevel(profile.level)
     profile.level += 1
     levels += 1
   }
-  if (profile.level >= MAX_LEVEL) profile.xp = Math.min(profile.xp, xpForLevel(MAX_LEVEL) - 1)
-  return { gain, levels }
+  if (profile.level >= cap) profile.xp = 0
+  return levels
 }
 
-/** Whole levels at once (rewards, the shop); progress in the current one is kept. */
-export function addLevels(profile, count) {
-  const before = profile.level
-  profile.level = Math.min(MAX_LEVEL, profile.level + count)
-  profile.xp = Math.min(profile.xp, xpForLevel(profile.level) - 1)
-  return profile.level - before
+// --- Rice ---------------------------------------------------------------------------
+
+/** What one pet brings: more with every copy of it, up to PET_STARS. */
+export const petBonus = (profile, id) => petById(id).bonus * (1 + 0.25 * (Math.min(PET_STARS, profile.pets[id] || 1) - 1))
+export const teamBonus = (profile) => profile.team.reduce((sum, id) => sum + petBonus(profile, id), 0)
+
+/** Grains one push rolls up, before any event. */
+export const ricePerPush = (profile, now) => Math.max(1, Math.round(riceById(profile.using).add * (1 + teamBonus(profile)) * doubled(profile, 'riceX2', 'rice', now)))
+
+/** One push over fresh rice. */
+export function applyPush(profile, now) {
+  const gain = earned('rice', ricePerPush(profile, now))
+  profile.rice += gain
+  profile.stats.totalRice += gain
+  return { gain, levels: addXp(profile, PUSH_XP) }
 }
 
-export const winsMultiplier = (profile, now) => (profile.passes.winsX2 ? 2 : 1) * (isBoostActive(profile, 'wins', now) ? 2 : 1)
+export function unlockRice(profile, id) {
+  const rice = RICES[RICE_INDEX[id]]
+  if (!rice) return { ok: false, error: 'Unknown rice' }
+  if (profile.rices.includes(id)) return { ok: false, error: 'Already owned' }
+  if (profile.cash < rice.price) return { ok: false, error: 'Not enough Cash', need: rice.price - profile.cash }
+  profile.cash -= rice.price
+  profile.rices.push(id)
+  profile.using = id
+  return { ok: true, id }
+}
 
-export function addWins(profile, amount) {
-  profile.wins += amount
-  profile.stats.totalWins += amount
+export function useRice(profile, id) {
+  if (!profile.rices.includes(id) || profile.using === id) return { ok: false }
+  profile.using = id
+  return { ok: true, id }
+}
+
+// --- Throwing -----------------------------------------------------------------------
+
+export const cashMultiplier = (profile, now) => doubled(profile, 'cashX2', 'cash', now)
+
+function addCash(profile, amount) {
+  profile.cash += amount
+  profile.stats.totalCash += amount
 }
 
 /**
- * Pays stage `index`'s WIN pad. The `guided` one, a new player's first, pays at least enough
- * for the first body on the shelves: the guide sends them there next.
+ * Throws the whole sushi, the meter stopped at `timing` (0 to 1). A new player's first,
+ * `guided`, pays at least enough for the second rice on the shelves: the guide goes there next.
+ * With the `rich` man there it pays `RICH.pays` times as much: `sold` is what it was before him.
  */
-export function applyWin(profile, index, now, { guided = false } = {}) {
-  const paid = earned('wins', STAGES[index].wins * winsMultiplier(profile, now))
-  const wins = guided ? Math.max(paid, BODIES[1].price - profile.wins) : paid
-  addWins(profile, wins)
-  profile.stats.clears += 1
-  return { stage: index, wins, total: profile.wins }
+export function applyThrow(profile, timing, now, { guided = false, rich = false } = {}) {
+  if (profile.rice <= 0) return { ok: false, error: 'No sushi' }
+  const metres = throwMetres(profile.power, timing)
+  const zone = zoneAt(metres)
+  const { rice, using } = profile
+  const pay = rice * ZONES[zone].mult
+  const each = pay * cashMultiplier(profile, now)
+  const sold = earned('cash', each)
+  const paid = rich ? earned('cash', each * RICH.pays) : sold
+  const cash = guided ? Math.max(paid, RICES[1].price - profile.cash) : paid
+  const record = metres > profile.stats.best
+  profile.rice = 0
+  addCash(profile, cash)
+  profile.stats.throws += 1
+  profile.stats.best = Math.max(profile.stats.best, metres)
+  profile.stats.bestPay = Math.max(profile.stats.bestPay, pay)
+  return { ok: true, metres, zone, rice, using, cash, sold, rich, total: profile.cash, record, mult: ZONES[zone].mult }
 }
 
-// --- Rebirth ----------------------------------------------------------------------
+// --- The gym ------------------------------------------------------------------------
 
-export const canRebirth = (profile) => profile.level >= rebirthLevel(profile.rebirths)
+export const isCartOpen = (profile, index) => Boolean(CARTS[index]) && profile.rebirths >= CARTS[index].rebirths
+export const bestCart = (profile) => CARTS.reduce((best, _, i) => (isCartOpen(profile, i) ? i : best), 0)
 
-/** Back to level 1 for a bigger XP boost forever; Wins and bodies stay. */
+/** Power one push of cart `index` gives, before any bubble or event. */
+export const powerPerPush = (profile, index, now) => TRAIN_POWER * CARTS[index].mult * rebirthMultiplier(profile.rebirths) * doubled(profile, 'powerX2', 'power', now)
+
+/** Adds Power, and as much XP. */
+export function applyTrain(profile, amount) {
+  const gain = earned('power', Math.round(amount))
+  profile.power += gain
+  return { gain, levels: addXp(profile, gain) }
+}
+
+// --- Rebirth ------------------------------------------------------------------------
+
+export const canRebirth = atCap
+
+/** Back to level 1 and no Power, for three times as much of it from every push, forever. */
 export function applyRebirth(profile) {
   if (!canRebirth(profile)) return { ok: false, error: 'Level too low' }
   profile.rebirths += 1
   profile.level = 1
   profile.xp = 0
-  profile.tutorialStep = TUTORIAL.length
-  const unlocked = TREADMILLS.find((t) => t.rebirths === profile.rebirths)
-  return { ok: true, rebirths: profile.rebirths, multiplier: rebirthMultiplier(profile.rebirths), treadmill: unlocked ? unlocked.mult : null }
+  profile.power = BASE_POWER
+  const cart = CARTS.find((t) => t.rebirths === profile.rebirths)
+  return { ok: true, rebirths: profile.rebirths, multiplier: rebirthMultiplier(profile.rebirths), cart: cart ? cart.mult : null }
 }
 
-export function isTreadmillOpen(profile, index) {
-  const t = TREADMILLS[index]
-  if (!t) return false
-  return t.pass ? Boolean(profile.passes[t.pass]) : profile.rebirths >= t.rebirths
+// --- Pets ---------------------------------------------------------------------------
+
+/** The pets you own, strongest first. */
+export const petsByStrength = (profile) => Object.keys(profile.pets).sort((a, b) => petBonus(profile, b) - petBonus(profile, a))
+
+/** Opens egg `id`. A new pet that beats somebody on the team takes their place. */
+export function hatchEgg(profile, id, rand = Math.random) {
+  const egg = EGGS.find((e) => e.id === id)
+  if (!egg) return { ok: false, error: 'Unknown egg' }
+  if (profile.cash < egg.price) return { ok: false, error: 'Not enough Cash', need: egg.price - profile.cash }
+  profile.cash -= egg.price
+  let roll = rand() * egg.pets.reduce((sum, [, weight]) => sum + weight, 0)
+  const [pet] = egg.pets.find(([, weight]) => (roll -= weight) < 0) ?? egg.pets[0]
+  const isNew = !profile.pets[pet]
+  profile.pets[pet] = (profile.pets[pet] || 0) + 1
+  profile.stats.hatched += 1
+  if (isNew) {
+    const weakest = profile.team.reduce((w, k) => (w === null || petBonus(profile, k) < petBonus(profile, w) ? k : w), null)
+    if (profile.team.length < PET_SLOTS) profile.team.push(pet)
+    else if (petBonus(profile, weakest) < petBonus(profile, pet)) profile.team[profile.team.indexOf(weakest)] = pet
+  }
+  return { ok: true, egg: id, pet, isNew, count: profile.pets[pet] }
 }
 
-// --- Bodies -----------------------------------------------------------------------
-
-export function unlockBody(profile, id) {
-  const body = BODIES[BODY_INDEX[id]]
-  if (!body) return { ok: false, error: 'Unknown body' }
-  if (profile.bodies.includes(id)) return { ok: false, error: 'Already owned' }
-  if (profile.wins < body.price) return { ok: false, error: 'Not enough Wins', need: body.price - profile.wins }
-  profile.wins -= body.price
-  profile.bodies.push(id)
-  profile.body = id
-  return { ok: true, id }
+/** Takes pet `id` along, or leaves it at home. */
+export function togglePet(profile, id) {
+  if (!Object.hasOwn(profile.pets, id)) return { ok: false }
+  const at = profile.team.indexOf(id)
+  if (at >= 0) profile.team.splice(at, 1)
+  else if (profile.team.length < PET_SLOTS) profile.team.push(id)
+  else return { ok: false }
+  return { ok: true }
 }
 
-export function equipBody(profile, id) {
-  if (!profile.bodies.includes(id) || profile.body === id) return { ok: false }
-  profile.body = id
-  return { ok: true, id }
+export function bestTeam(profile) {
+  profile.team = petsByStrength(profile).slice(0, PET_SLOTS)
+  return { ok: true }
 }
 
 /** Puts on hat `id`, or takes the one worn off (''). */
@@ -206,34 +278,27 @@ export function wearHat(profile, id) {
   return { ok: true, id }
 }
 
-// --- Rewards ----------------------------------------------------------------------
+// --- Rewards --------------------------------------------------------------------------
 
-/** What a present of `{ wins, climbs }` comes to for you: see balance.js, Rewards. Nothing sold gives Wins. */
-export function winsOf(profile, { wins = 0, climbs = 0 }) {
-  const best = STAGES[Math.max(0, Math.min(STAGES.length, profile.stats.bestStage) - 1)]
-  return earned('wins', Math.max(wins, Math.round(climbs * best.wins)))
-}
+/** What a present of `{ cash, throws }` comes to for you: see balance.js, Rewards. */
+export const cashOf = (profile, { cash = 0, throws = 0 }) => earned('cash', Math.max(cash, Math.round(throws * profile.stats.bestPay)))
 
-/** Applies { wins and climbs, levels, boost + ms, pass, body, hat }. Returns what it came to. */
+const BOOST_NAMES = { rice: 'x2 Rice', cash: 'x2 Cash', power: 'x2 Power' }
+const boostLabel = ({ boost, ms }) => (boost ? `${BOOST_NAMES[boost]} ${Math.round(ms / 60000)} min` : '')
+
+/** Applies { cash and throws, boost + ms, pass, hat }. Returns what it came to. */
 export function applyGrant(profile, grant, now) {
-  const result = { ok: true, wins: 0, levels: 0 }
+  const result = { ok: true, cash: 0 }
   if (grant.pass) profile.passes[grant.pass] = true
-  if (grant.body) {
-    profile.bodies.push(grant.body)
-    profile.body = grant.body
-    result.body = grant.body
-  }
   if (grant.hat) {
     profile.hats.push(grant.hat)
     profile.hat = grant.hat
     result.hat = grant.hat
   }
-  const wins = winsOf(profile, grant)
-  if (wins) {
-    result.wins = wins
-    addWins(profile, wins)
+  if (grant.cash || grant.throws) {
+    result.cash = cashOf(profile, grant)
+    addCash(profile, result.cash)
   }
-  if (grant.levels) result.levels = addLevels(profile, grant.levels)
   if (grant.boost) profile.boosts[grant.boost] = Math.max(profile.boosts[grant.boost] || 0, now) + grant.ms
   return result
 }
@@ -259,11 +324,12 @@ export function claimDaily(profile, now) {
   const reward = DAILY_REWARDS[status.day]
   const result = applyGrant(profile, reward, now)
   profile.daily = { streak: status.streak + 1, day: dayNumber(now) }
-  return { ...result, day: status.day, label: `+${formatFull(result.wins)} Wins, +${reward.levels} Levels` }
+  return { ...result, day: status.day, label: [`+$${formatNumber(result.cash)}`, boostLabel(reward)].filter(Boolean).join(' and ') }
 }
+export const dailyBoost = boostLabel
 
 /** What gift `index` says on it. */
-export const giftLabel = (profile, index) => PLAYTIME_REWARDS[index].label ?? `+${formatNumber(winsOf(profile, PLAYTIME_REWARDS[index].grant))} Wins`
+export const giftLabel = (profile, index) => PLAYTIME_REWARDS[index].label ?? `+$${formatNumber(cashOf(profile, PLAYTIME_REWARDS[index].grant))}`
 
 export function playtimeStatus(session, now) {
   const minutes = (now - session.start) / 60000
@@ -281,16 +347,15 @@ export function claimPlaytime(profile, session, index, now) {
   return { ...applyGrant(profile, PLAYTIME_REWARDS[index].grant, now), label }
 }
 
-/** Your legs trained on while you were gone: adds that XP, or returns null if there's none. */
+/** You trained on while you were gone: adds that Power, or returns null if there's none. */
 export function claimAway(profile, now) {
   const ms = Math.min(AWAY.most, now - profile.lastSeen)
   if (!profile.lastSeen || ms < AWAY.least || profile.tutorialStep < TUTORIAL.length) return null
   profile.lastSeen = now
-  const mult = Math.max(...TREADMILLS.map((t, i) => (isTreadmillOpen(profile, i) ? t.mult : 0)))
   const from = profile.level
   // (At Infinity no boost is running any more.)
-  const { gain } = addXp(profile, stepXp(profile, Infinity) * mult * (ms / 1000 / STEP_INTERVAL) * AWAY.share)
-  return { ms, xp: gain, from, to: profile.level }
+  const { gain } = applyTrain(profile, powerPerPush(profile, bestCart(profile), Infinity) * (ms / 1000 / TRAIN_INTERVAL) * AWAY.share)
+  return { ms, power: gain, from, to: profile.level }
 }
 
 // --- Daily quests -------------------------------------------------------------------
@@ -299,14 +364,14 @@ export function claimAway(profile, now) {
 export function refreshQuests(profile, now) {
   const today = dayNumber(now)
   if (profile.quests.day === today || profile.tutorialStep < TUTORIAL.length) return false
-  profile.quests = rollQuests(today, profile.stats.bestStage)
+  profile.quests = rollQuests(today, zoneAt(profile.stats.best))
   return true
 }
 
 /** Counts `amount` towards quests of `kind`; returns the one that finishes, if any. */
-export function countQuest(profile, kind, amount = 1, stage = 0) {
+export function countQuest(profile, kind, amount = 1, zone = 0) {
   const quest = profile.quests.list.find((q) => q.kind === kind && q.done < q.goal)
-  if (!quest || stage < (quest.stage ?? 0)) return null
+  if (!quest || zone < (quest.zone ?? 0)) return null
   quest.done = Math.min(quest.goal, quest.done + amount)
   return quest.done >= quest.goal ? quest : null
 }
@@ -322,19 +387,18 @@ export function claimQuest(profile, index, now) {
     if (index !== quests.list.length || !index || quests.bonus || !quests.list.every((q) => q.claimed)) return { ok: false, error: 'Not done yet' }
     quests.bonus = true
   }
-  const result = applyGrant(profile, quest ? { climbs: QUEST_CLIMBS } : QUEST_BONUS, now)
-  return { ...result, label: `+${formatFull(result.wins)} Wins${quest ? '' : ' and x2 XP'}` }
+  const grant = quest ? { throws: QUEST_THROWS, cash: 100 } : QUEST_BONUS
+  const result = applyGrant(profile, grant, now)
+  return { ...result, label: [`+$${formatNumber(result.cash)}`, boostLabel(grant)].filter(Boolean).join(' and ') }
 }
 
-/** Buys product `sku` with Wins. `need` is how many are missing, when that's what's wrong. */
+/** Buys product `sku` with Cash. `need` is how much is missing, when that's what's wrong. */
 export function buyProduct(profile, sku, now) {
   if (!Object.hasOwn(PRODUCTS, sku)) return { ok: false, error: 'Unknown product' }
-  const { name, grant } = PRODUCTS[sku]
-  if (profile.passes[grant.pass] || profile.bodies.includes(grant.body) || profile.hats.includes(grant.hat)) return { ok: false, error: 'Already owned' }
-  const price = priceOf(sku, profile.level)
-  if (!price) return { ok: false, error: 'No more levels' }
-  if (profile.wins < price) return { ok: false, error: 'Not enough Wins', need: price - profile.wins }
-  profile.wins -= price
+  const { name, grant, price } = PRODUCTS[sku]
+  if (profile.passes[grant.pass] || profile.hats.includes(grant.hat)) return { ok: false, error: 'Already owned' }
+  if (profile.cash < price) return { ok: false, error: 'Not enough Cash', need: price - profile.cash }
+  profile.cash -= price
   return { ...applyGrant(profile, grant, now), name }
 }
 
@@ -356,7 +420,6 @@ export function advanceTutorial(profile, event) {
   const at = TUTORIAL.findIndex((step, i) => i >= profile.tutorialStep && step.event === event)
   const step = TUTORIAL[at]
   if (!step || (at > profile.tutorialStep && !step.ahead)) return false
-  if (step.level && profile.level < step.level) return false
   profile.tutorialStep = at + 1
   return true
 }

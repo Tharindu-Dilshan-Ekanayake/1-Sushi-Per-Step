@@ -23,14 +23,14 @@ import { normalizeProfile } from '../../shared/logic.js'
  * and drops off the in-game boards (the account has it now).
  */
 
-const DB_PATH = process.env.DB_PATH || fileURLToPath(new URL('../data/centipede.db', import.meta.url))
+const DB_PATH = process.env.DB_PATH || fileURLToPath(new URL('../data/sushi.db', import.meta.url))
 
-const BOARDS = { rebirths: 'rebirths', wins: 'totalWins', playtime: 'playtime' }
+const BOARDS = { rebirths: 'rebirths', cash: 'totalCash', playtime: 'playtime' }
 
 const leaderboardFields = (profile) => ({
   name: profile.name,
   rebirths: profile.rebirths,
-  totalWins: profile.stats.totalWins,
+  totalCash: profile.stats.totalCash,
   playtime: profile.stats.playtime,
   updatedAt: profile.lastSeen,
 })
@@ -54,9 +54,8 @@ async function openMongo(uri) {
   await client.connect()
   // The database named in the URI: the one Legion scoped to this game.
   const db = client.db()
-  // Not 'profiles': that holds the saves of the arm game this one replaced, whose Wins
-  // would fill the boards.
-  const profiles = db.collection('climbers')
+  // Its own name: a database that held another game's saves mustn't fill these boards.
+  const profiles = db.collection('sushi_players')
   await Promise.all(Object.values(BOARDS).map((field) => profiles.createIndex({ [field]: -1 })))
 
   return {
@@ -126,19 +125,19 @@ async function openSqlite(path) {
       name TEXT NOT NULL,
       data TEXT NOT NULL,
       rebirths INTEGER NOT NULL DEFAULT 0,
-      total_wins REAL NOT NULL DEFAULT 0,
+      total_cash REAL NOT NULL DEFAULT 0,
       playtime REAL NOT NULL DEFAULT 0,
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS profiles_rebirths ON profiles (rebirths DESC);
-    CREATE INDEX IF NOT EXISTS profiles_wins ON profiles (total_wins DESC);
+    CREATE INDEX IF NOT EXISTS profiles_cash ON profiles (total_cash DESC);
     CREATE INDEX IF NOT EXISTS profiles_playtime ON profiles (playtime DESC);
   `)
   // Files from before guest carry-over lack the column.
   if (!db.prepare('PRAGMA table_info(profiles)').all().some((c) => c.name === 'carried_to')) {
     db.exec('ALTER TABLE profiles ADD COLUMN carried_to TEXT')
   }
-  const columns = { rebirths: 'rebirths', wins: 'total_wins', playtime: 'playtime' }
+  const columns = { rebirths: 'rebirths', cash: 'total_cash', playtime: 'playtime' }
 
   // One process owns this file, so `owner` has nothing to guard against here.
   return {
@@ -148,13 +147,13 @@ async function openSqlite(path) {
     async save(profile) {
       const f = leaderboardFields(profile)
       db.prepare(
-        `INSERT INTO profiles (id, name, data, rebirths, total_wins, playtime, updated_at)
+        `INSERT INTO profiles (id, name, data, rebirths, total_cash, playtime, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name = excluded.name, data = excluded.data, rebirths = excluded.rebirths,
-           total_wins = excluded.total_wins, playtime = excluded.playtime,
+           total_cash = excluded.total_cash, playtime = excluded.playtime,
            updated_at = excluded.updated_at`,
-      ).run(profile.id, f.name, JSON.stringify(profile), f.rebirths, f.totalWins, f.playtime, f.updatedAt)
+      ).run(profile.id, f.name, JSON.stringify(profile), f.rebirths, f.totalCash, f.playtime, f.updatedAt)
       return true
     },
     async top(limit) {
@@ -176,9 +175,9 @@ async function openSqlite(path) {
       // Synchronous, so nothing can come between the checks above and these two writes.
       db.prepare('UPDATE profiles SET carried_to = ? WHERE id = ?').run(accountId, guestId)
       db.prepare(
-        `INSERT INTO profiles (id, name, data, rebirths, total_wins, playtime, updated_at)
+        `INSERT INTO profiles (id, name, data, rebirths, total_cash, playtime, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).run(accountId, f.name, JSON.stringify(profile), f.rebirths, f.totalWins, f.playtime, f.updatedAt)
+      ).run(accountId, f.name, JSON.stringify(profile), f.rebirths, f.totalCash, f.playtime, f.updatedAt)
       return true
     },
     close: async () => db.close(),

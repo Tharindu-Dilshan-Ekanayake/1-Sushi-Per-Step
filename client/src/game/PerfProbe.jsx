@@ -16,7 +16,7 @@ export function PerfProbe() {
   const acc = useRef({ frames: 0, since: 0, maxCalls: 0, maxTriangles: 0 })
 
   // With ?debug, the scene and camera too, for the automated texture-memory audit and
-  // close-up screenshots (set runtime.camera.mode to anything else to steer it).
+  // close-up screenshots.
   useEffect(() => {
     if (!window.__pp) return
     window.__ppScene = scene

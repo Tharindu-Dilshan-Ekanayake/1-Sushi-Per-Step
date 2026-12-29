@@ -14,13 +14,13 @@ const SHADOW_EXTENT = 28
 
 /**
  * Bright midday light: a sky fill with a little bounce off the lawn, and one sun from the
- * south-west, so the walls you climb are lit and the side walls differ from each other.
+ * south-west, so what faces you is lit and the side walls differ from each other.
  *
  * Only the HIGH preset casts realtime shadows; lower presets use blob shadows instead
- * (critter/creatures.js), so the shadow pass costs nothing there.
+ * (actors/Actors.jsx), so the shadow pass costs nothing there.
  *
  * A directional light's shadow only covers a fixed box around its target, so the sun
- * and its target follow the player up the climb.
+ * and its target follow the player.
  */
 export function Lighting() {
   const sunRef = useRef(null)

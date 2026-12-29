@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, CanvasTexture, LinearFilter, LinearMipmapLinearFilter, MeshBasicMaterial, SRGBColorSpace } from 'three'
 
@@ -6,14 +6,13 @@ import { BOARD, LEADERBOARDS } from '@shared/world'
 
 import { useGame } from '../../store/game'
 import { getQuality } from '../../store/quality'
-import { runtime } from '../runtime'
 import { boardRows } from './boards'
 import { BOARD_LOOKS } from './lobby'
 
 const FONT = '"Fredoka One", "Arial Rounded MT Bold", sans-serif'
 /** Boards across and down the texture: a quarter of it each, one to spare. */
 const GRID = 2
-/** Out of sight from this far up the climb. */
+/** Out of sight from this far down the track. */
 const HIDDEN_FROM_Z = -90
 
 const outlined = (ctx, text, x, y, size, fill) => {
@@ -71,16 +70,17 @@ function drawBoards(canvas, leaderboards, profile) {
 }
 
 /**
- * The words on the three leaderboards in the yard (their frames are part of the lobby's
+ * The words on the three leaderboards in the lobby (their frames are part of the lobby's
  * blocks): one mesh on one canvas texture, redrawn when the boards update, once a minute.
  */
 export function Leaderboards() {
   const leaderboards = useGame((s) => s.leaderboards)
   const name = useGame((s) => s.profile.name)
   const rebirths = useGame((s) => s.profile.rebirths)
-  const wins = useGame((s) => s.profile.stats.totalWins)
+  const cash = useGame((s) => s.profile.stats.totalCash)
   const playable = useGame((s) => s.playable)
   const ref = useRef(null)
+  const camera = useThree((s) => s.camera)
 
   const { canvas, texture, geometry, material } = useMemo(() => {
     const face = document.createElement('canvas')
@@ -136,10 +136,10 @@ export function Leaderboards() {
     return () => {
       cancelled = true
     }
-  }, [canvas, texture, playable, leaderboards, name, rebirths, wins])
+  }, [canvas, texture, playable, leaderboards, name, rebirths, cash])
 
   useFrame(() => {
-    if (ref.current) ref.current.visible = playable && runtime.player.position.z > HIDDEN_FROM_Z
+    if (ref.current) ref.current.visible = playable && camera.position.z > HIDDEN_FROM_Z
   })
 
   return <mesh ref={ref} geometry={geometry} material={material} />

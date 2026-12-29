@@ -6,8 +6,8 @@ import LeftMenu from './LeftMenu'
 import LevelBar from './LevelBar'
 import Moments from './Moments'
 import { Offers } from './Offers'
-import { Countdown } from './Race'
-import { Notice, TopCenter } from './TopCenter'
+import Throw from './Throw'
+import { TopCenter } from './TopCenter'
 import { BAR, u } from './style'
 
 /** The cog in the corner. */
@@ -38,29 +38,30 @@ function NetStatus() {
 }
 
 /**
- * The heads-up display: Wins and the menu on the left, what's worth buying on the right,
- * the tutorial and cards from the top, your level along the bottom.
+ * The heads-up display: the menu and what you have on the left, what's worth buying on the
+ * right, the guide and cards from the top, your sushi and level along the bottom.
  *
  * The root ignores pointer events so the canvas and joystick underneath keep working;
- * only the buttons themselves opt back in. It fades behind an unlock or a rebirth.
+ * only the buttons themselves opt back in. It makes way for a throw, and fades behind an egg
+ * or a rebirth.
  */
 export function HUD() {
-  const dimmed = useGame((s) => s.unlocked !== null || s.reborn !== null)
+  const dimmed = useGame((s) => s.hatched !== null || s.reborn !== null)
+  const throwing = useGame((s) => s.flight !== null)
   return (
     <div className="pp-font pointer-events-none absolute inset-0 z-20 text-white">
-      <div className="absolute inset-0" style={{ opacity: dimmed ? 0.3 : 1 }}>
+      <div className="absolute inset-0" style={{ opacity: dimmed ? 0.3 : 1, visibility: throwing ? 'hidden' : 'visible' }}>
         <LeftMenu />
         <Offers />
         <LevelBar />
         <TopCenter />
-        <Notice />
-        <Countdown />
         <Boost />
         <Bubble />
         <Emotes />
         <SettingsButton />
         <NetStatus />
       </div>
+      {throwing && <Throw />}
       <Moments />
     </div>
   )

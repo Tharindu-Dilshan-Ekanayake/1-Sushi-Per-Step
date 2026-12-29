@@ -8,12 +8,12 @@
  */
 export const KNOBS = [
   {
-    key: 'winsMultiplier',
+    key: 'cashMultiplier',
     kind: 'multiplier',
     group: 'reward',
     role: 'coins',
-    label: 'Wins',
-    describe: "Multiplies every Win a player earns: at the top of a stage, in races, from quests, daily rewards and gifts. Wins are the game's money.",
+    label: 'Cash',
+    describe: "Multiplies all the Cash a player earns: from throwing sushi, quests, daily rewards and gifts. Cash is the game's money.",
     min: 1,
     max: 3,
     step: 0.5,
@@ -22,30 +22,30 @@ export const KNOBS = [
     visible: true,
   },
   {
-    key: 'xpMultiplier',
+    key: 'riceMultiplier',
+    kind: 'multiplier',
+    group: 'reward',
+    label: 'Rice',
+    describe: "Multiplies the rice every push rolls up, so sushi grow faster and sell for more.",
+    min: 1,
+    max: 3,
+    step: 0.5,
+    default: 1,
+    tags: ['generous', 'any', 'weekend'],
+    visible: true,
+  },
+  {
+    key: 'powerMultiplier',
     kind: 'multiplier',
     group: 'reward',
     role: 'xp',
-    label: 'XP',
-    describe: 'Multiplies the XP of every step, on treadmills and on the walls, so centipedes grow legs faster.',
+    label: 'Power',
+    describe: "Multiplies the Power (and XP) of every push at the gym, so players throw further sooner.",
     min: 1,
     max: 3,
     step: 0.5,
     default: 1,
     tags: ['generous', 'any', 'weekend'],
-    visible: true,
-  },
-  {
-    key: 'gripBoost',
-    kind: 'number',
-    group: 'rules',
-    label: 'Sticky Legs',
-    describe: 'How much longer a centipede can hold on to a wall before it slips. 1 is normal; higher makes every climb easier.',
-    min: 1,
-    max: 1.5,
-    step: 0.1,
-    default: 1,
-    tags: ['easier', 'cozy', 'any'],
     visible: true,
   },
   {
@@ -53,7 +53,7 @@ export const KNOBS = [
     kind: 'number',
     group: 'spawn',
     label: 'Bubble Rush',
-    describe: 'How often a bubble to pop (a short XP boost) floats by while running on a treadmill. 1 is normal, 3 is three times as often.',
+    describe: 'How often a bubble to pop (a short Power boost) floats by while training at the gym. 1 is normal, 3 is three times as often.',
     min: 1,
     max: 3,
     step: 0.5,
@@ -120,5 +120,5 @@ export const knob = (key) => values[key] ?? byKey.get(key)?.default
 /** A copy of all of them. */
 export const knobValues = () => ({ ...values })
 
-/** What `base` of a reward earned in play ('wins', 'xp') comes to now. Never for things bought. */
+/** What `base` of a reward earned in play ('cash', 'rice', 'power') comes to now. Never for things bought. */
 export const earned = (field, base) => Math.max(base, Math.round(base * knob(`${field}Multiplier`)))

@@ -8,6 +8,7 @@ export const PANEL_LOADERS = {
   daily: () => import('./DailyRewardsPanel'),
   gifts: () => import('./GiftsPanel'),
   store: () => import('./StorePanel'),
+  pets: () => import('./PetsPanel'),
   quests: () => import('./QuestsPanel'),
   away: () => import('./AwayPanel'),
   settings: () => import('./SettingsPanel'),

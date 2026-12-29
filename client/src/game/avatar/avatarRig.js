@@ -4,8 +4,8 @@ import { PART_SLOTS } from '../../bloxity/avatarAssets'
 
 /**
  * Reading the base `player.glb` character: six skinned meshes (head, torso, two arms, two
- * legs) on one skeleton. Only its head is ever drawn (heads.js); the legs are read for
- * the colour of the trousers.
+ * legs) on one skeleton. bake.js makes one
+ * plain mesh of them.
  */
 
 /** Finds the skeleton, the bones by name and the mesh of each part. */

@@ -1,13 +1,12 @@
-import { BUBBLES, PRODUCTS } from '@shared/balance'
+import { BUBBLES } from '@shared/balance'
 import { formatNumber } from '@shared/format'
 import { knobValues, setKnobs } from '@shared/knobs'
-import { legsAtLevel } from '@shared/logic'
 
 import { sfx } from '../audio/sfx'
 import { burst, queueStepFx } from '../game/fx/fxQueue'
-import { playRaced, playWin, raceNews } from '../game/moments'
 import { runtime } from '../game/runtime'
-import { getGame } from '../store/game'
+import { thrown } from '../game/throwing'
+import { getGame, guideOver, guideStep } from '../store/game'
 
 /** A point above you. */
 const atPlayer = (dy = 1.2) => {
@@ -16,12 +15,8 @@ const atPlayer = (dy = 1.2) => {
 }
 
 function leveledUp(from, to) {
-  const game = getGame()
   sfx.levelUp()
-  game.showLevelUp(from, to)
-  const legs = legsAtLevel(game.profile, to) - legsAtLevel(game.profile, from)
-  // (A win's own lettering is up already when it was the win that did it.)
-  if (legs > 0 && !game.win) queueStepFx({ text: `+${legs} LEGS!`, big: true })
+  getGame().showLevelUp(from, to)
   burst({ ...atPlayer(1.6), count: 20, palette: 'power', speed: 6 })
 }
 
@@ -32,31 +27,43 @@ function leveledUp(from, to) {
 export function handleServerEvent(type, payload) {
   const game = getGame()
   switch (type) {
-    case 'profile':
+    case 'profile': {
+      const guided = guideStep(game)
       game.setProfile(payload.profile, payload.session)
+      if (guided && guideOver(getGame())) {
+        sfx.reveal()
+        game.showToast('TUTORIAL COMPLETE!')
+        burst({ ...atPlayer(2), count: 40, palette: 'confetti', speed: 8 })
+      }
       break
+    }
 
     case 'knobs':
-      // What a Boxity event changes: rules here, looks in game/EventLook.jsx.
+      // What a Boxity event changes: rules here, looks in game/Haze.jsx.
       setKnobs(payload.knobs)
       game.setKnobs(knobValues())
       break
 
-    case 'step': {
-      const { gain, xp, level, from, bubble } = payload
-      game.patchProfile({ xp, level })
-      queueStepFx({ text: `+${formatNumber(gain)}`, bubble })
+    case 'rolled': {
+      const { gain, rice, xp, level, from } = payload
+      game.patchProfile({ rice, xp, level })
+      queueStepFx({ text: `+${formatNumber(gain)}` })
       sfx.gain(true)
       if (level > from) leveledUp(from, level)
       break
     }
 
-    case 'levels':
-      leveledUp(payload.from, payload.to)
+    case 'trained': {
+      const { gain, power, xp, level, from, bubble } = payload
+      game.patchProfile({ power, xp, level })
+      queueStepFx({ text: `+${formatNumber(gain)}`, power: true, bubble: bubble && game.boost?.kind })
+      sfx.gain(true)
+      if (level > from) leveledUp(from, level)
       break
+    }
 
-    case 'win':
-      playWin(payload)
+    case 'thrown':
+      thrown(payload)
       break
 
     case 'bubble':
@@ -77,8 +84,14 @@ export function handleServerEvent(type, payload) {
 
     case 'unlocked':
       sfx.buy()
+      sfx.reveal()
       game.setUnlocked({ id: payload.id })
       burst({ ...atPlayer(2), count: 40, palette: 'confetti', speed: 8 })
+      break
+
+    case 'hatched':
+      sfx.buy()
+      game.setHatched({ ...payload, id: Date.now() })
       break
 
     case 'rebirth':
@@ -95,14 +108,6 @@ export function handleServerEvent(type, payload) {
       game.showToast(`${payload.label}!`)
       break
 
-    case 'race':
-      raceNews(payload)
-      break
-
-    case 'raced':
-      playRaced(payload)
-      break
-
     case 'away':
       game.setAway(payload)
       break
@@ -111,15 +116,13 @@ export function handleServerEvent(type, payload) {
       game.patchProfile({ quests: payload.quests })
       if (payload.finished) {
         sfx.reveal()
-        game.showToast('Quest done! Collect your Wins!')
+        game.showToast('Quest done! Collect your Cash!')
       }
       break
 
     case 'refused':
       sfx.error()
-      if (payload.reason === 'wins') game.showToast(`You need ${formatNumber(payload.need)} more Wins!`)
-      else if (payload.reason === 'double') game.showToast(`Get ${PRODUCTS.wins_x2.name} in the Shop to use this pad!`)
-      else if (payload.reason === 'race') game.showToast(payload.resting ? `Next race in ${Math.ceil(payload.wait / 1000)} seconds!` : 'A race is on! Join the next one!')
+      if (payload.reason === 'cash') game.showToast(`You need $${formatNumber(payload.need)} more!`)
       break
 
     default:

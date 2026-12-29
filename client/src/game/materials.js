@@ -1,5 +1,7 @@
 import { Color, MeshBasicMaterial, MeshLambertMaterial, Vector3 } from 'three'
 
+import { cartZ, LANE, PLACE_GAP } from '@shared/world'
+
 import { getQuality } from '../store/quality'
 import { LIGHTS } from './sceneStyle'
 
@@ -23,11 +25,11 @@ import { LIGHTS } from './sceneStyle'
 export const STYLE = {
   /** Plain colour with studs. */
   STUDS: 0,
-  /** Big 4 m checker blocks of the colour and a deeper one: yard walls, side walls. */
+  /** Big 4 m checker blocks of the colour and a deeper one: the walls. */
   CHECKER: 1,
-  /** The lawn: 6 m squares of two close greens. */
+  /** The lawn: 3 m tiles of two close greens. */
   LAWN: 2,
-  /** Horizontal bands up a wall, two close shades: the walls you climb. */
+  /** Horizontal bands up a wall, two close shades. */
   BANDS: 3,
   /** Plain, no pattern. */
   SMOOTH: 4,
@@ -35,9 +37,9 @@ export const STYLE = {
   GLOW: 5,
   /** Planks across the floor, light and dark. */
   PLANK: 6,
-  /** Treadmill belt: ribs sliding west (back under an east-facing runner). */
+  /** The belts at the gym: ribs sliding west (back under an east-facing pusher). */
   BELT: 7,
-  /** The deadly floor of Stages 7 and 15: glowing goo, flowing in waves of the colour and white. */
+  /** Glowing goo, flowing in waves of the colour and white. */
   NEON: 8,
   /** Vertical stripes (along X) of the colour and cream: roof undersides, wallpaper. */
   STRIPES: 9,
@@ -57,18 +59,25 @@ const MOVING = new Set([STYLE.BELT, STYLE.NEON, STYLE.WATER, STYLE.STARS, STYLE.
 export const isMoving = (style) => MOVING.has(style)
 
 /**
- * One stud a cell, drawn the way the light catches it: a dark "L" at its lower left.
- * Fades to its average once cells shrink to a few pixels, so distant walls don't shimmer.
+ * One round stud a cell, drawn the way the light catches it: bright along the rim towards the
+ * sun (upper left), dark along the other side with a little shadow beyond it. Fades to its
+ * average once cells shrink to a few pixels, so distant walls don't shimmer.
  */
 export const studGLSL = /* glsl */ `
   float toyStud(vec2 p) {
     vec2 w = fwidth(p);
     float aa = max(max(w.x, w.y), 1e-4);
-    vec2 c = fract(p) - vec2(0.36);
-    float side = max(abs(c.x) - 0.035, abs(c.y - 0.13) - 0.165);
-    float foot = max(abs(c.y) - 0.035, abs(c.x - 0.13) - 0.165);
-    float mark = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa + 0.012, min(side, foot));
-    return 1.0 - mix(mark * 0.36, 0.035, smoothstep(0.12, 0.3, aa));
+    vec2 c = fract(p) - 0.5;
+    float r = length(c);
+    float side = dot(c, vec2(-0.64, 0.77)) / max(r, 1e-3);
+    float soft = 0.022 + 0.6 * aa;
+    // The top is a touch brighter than the brick, the rim round it light or dark by its side.
+    float top = 1.0 - smoothstep(0.31 - soft, 0.31 + soft, r);
+    float rim = 1.0 - smoothstep(0.0, 0.035 + soft, abs(r - 0.315) - 0.012);
+    float shade = 0.05 * top + rim * (side > 0.0 ? 0.2 * side : 0.4 * side);
+    float drop = length(c - vec2(0.05, -0.06));
+    shade -= 0.16 * (1.0 - top) * (1.0 - smoothstep(0.3, 0.36 + soft, drop));
+    return 1.0 + mix(shade, -0.03, smoothstep(0.12, 0.3, aa));
   }
 `
 
@@ -106,7 +115,7 @@ const placeGLSL = /* glsl */ `
   toyN = normalize(mat3(modelMatrix) * toyN);
 `
 
-const STUD_SCALE = 1.12
+export const STUD_SCALE = 1.12
 
 const stillVertexHead = /* glsl */ `
   attribute float aStyle;
@@ -145,12 +154,12 @@ const stillVertexBody = /* glsl */ `
       // Studs only.
     } else if (style < 2.0) {
       cell = inside / 4.0 + 0.001;
-      odd *= vec3(0.8, 0.66, 0.56);
+      odd *= vec3(0.93, 0.86, 0.8);
       // A few squares break the rhythm, as if the blocks had been put up by hand.
       flip = 0.82;
     } else if (style < 3.0) {
-      cell.xz = at.xz / 6.0;
-      even *= 0.86;
+      cell.xz = at.xz / 3.0;
+      even *= 0.9;
     } else if (style < 4.0) {
       cell.y = at.y / 3.2;
       even *= level ? 1.0 : 0.88;
@@ -264,9 +273,13 @@ const movingFragmentBody = /* glsl */ `
 
     if (style < 8.0) {
       if (level) {
-        float w = fwidth(vToyPos.x);
-        float rib = smoothstep(0.55, 0.62, fract(vToyPos.x * 1.1 + uTime * 2.6));
-        col = mix(col, col * 0.25, rib * (1.0 - smoothstep(0.2, 0.5, w)));
+        // White arrows up each treadmill, a row for each place at its cart, running back towards you.
+        float middle = mod(vToyPos.z + ${(LANE / 2 - cartZ(0)).toFixed(2)}, ${LANE.toFixed(2)}) - ${(LANE / 2).toFixed(2)};
+        float across = abs(mod(middle + ${(PLACE_GAP * 1.5).toFixed(2)}, ${PLACE_GAP.toFixed(2)}) - ${(PLACE_GAP / 2).toFixed(2)});
+        float along = fract((vToyPos.x + across * 0.75 + uTime * 3.2) / 3.4);
+        float w = fwidth(vToyPos.x) / 3.4;
+        float mark = smoothstep(0.0, w + 0.01, along) * (1.0 - smoothstep(0.17, 0.18 + w, along)) * (1.0 - smoothstep(0.72, 0.77, across));
+        col = mix(col * toyStud(suv * ${STUD_SCALE}), vec3(1.0), mark * 0.92 * (1.0 - smoothstep(0.15, 0.4, w)));
       }
     } else if (style < 9.0) {
       float wave = sin(vToyPos.x * 0.7 + uTime * 0.9) * 0.08 + sin(vToyPos.x * 0.27 - uTime * 0.5) * 0.09;
@@ -302,9 +315,8 @@ const movingFragmentBody = /* glsl */ `
  *
  * Both read vertex colours, instance colours and `aStyle`.
  */
-function createToyMaterial({ lit, moving = false, opacity = 1 }) {
-  const transparent = opacity < 1
-  const settings = { color: 0xffffff, vertexColors: true, transparent, opacity, depthWrite: !transparent }
+function createToyMaterial({ lit, moving = false }) {
+  const settings = { color: 0xffffff, vertexColors: true }
   const material = lit ? new MeshLambertMaterial(settings) : new MeshBasicMaterial(settings)
   if (lit) material.defines = { TOY_LIT: 1 }
   const [vertexHead, vertexBody] = moving ? [movingVertexHead, movingVertexBody] : [stillVertexHead, stillVertexBody]
@@ -320,15 +332,14 @@ function createToyMaterial({ lit, moving = false, opacity = 1 }) {
     // Still colours leave their corners ready for the screen.
     if (!lit && !moving) shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', '')
   }
-  material.customProgramCacheKey = () => `toy-v5-${lit ? 'lit' : 'flat'}-${moving ? 'moving' : 'still'}`
+  material.customProgramCacheKey = () => `toy-v6-${lit ? 'lit' : 'flat'}-${moving ? 'moving' : 'still'}`
   return material
 }
 
 /**
  * The shared toy materials. Everything toy-styled - blocks, props, arrows, trophies,
  * confetti - is drawn as instances through `toy`, so it compiles to a single shader program
- * however many systems use it; blocks whose pattern moves go through `moving`. `glass` is
- * `toy`, see-through: the red glass of Stage 8.
+ * however many systems use it; blocks whose pattern moves go through `moving`.
  *
  * Created lazily, for the graphics level there is now: a new one rebuilds the whole view.
  */
@@ -336,6 +347,6 @@ const shared = {}
 export function sharedMaterials() {
   const lit = getQuality().shadows === 'realtime'
   const kind = lit ? 'lit' : 'flat'
-  shared[kind] ??= { toy: createToyMaterial({ lit }), moving: createToyMaterial({ lit, moving: true }), glass: createToyMaterial({ lit, opacity: 0.82 }) }
+  shared[kind] ??= { toy: createToyMaterial({ lit }), moving: createToyMaterial({ lit, moving: true }) }
   return shared[kind]
 }

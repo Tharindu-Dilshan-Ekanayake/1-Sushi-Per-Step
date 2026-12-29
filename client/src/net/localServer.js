@@ -1,10 +1,9 @@
 import { normalizeProfile } from '@shared/logic'
-import { Race } from '@shared/race'
 import { PlayerSession } from '@shared/session'
 
 import { runtime } from '../game/runtime'
 
-const SAVE_KEY = 'cl.save.v1'
+const SAVE_KEY = 'sushi.save.v1'
 const TICK_MS = 100
 const SAVE_MS = 5000
 
@@ -36,9 +35,6 @@ export function createLocalServer({ id, name, onEvent }) {
     getPosition: () => runtime.player.position,
   })
 
-  // A room of one: against the clock.
-  const race = new Race(new Map([['me', { name, session }]]))
-
   const save = () => {
     try {
       profile.lastSeen = Date.now()
@@ -53,7 +49,6 @@ export function createLocalServer({ id, name, onEvent }) {
     const t = performance.now()
     session.tick(Math.min(0.5, (t - last) / 1000), Date.now())
     last = t
-    race.tick(Date.now())
   }, TICK_MS)
   const saveId = setInterval(save, SAVE_MS)
   const onHide = () => {
@@ -64,8 +59,8 @@ export function createLocalServer({ id, name, onEvent }) {
 
   session.sendProfile()
   session.welcome(startedAt)
-  // Still running on a treadmill from before (the connection was lost): carry on.
-  if (runtime.player.pad >= 0) session.handle('run', { index: runtime.player.pad }, startedAt)
+  // Still pushing a cart from before (the connection was lost): carry on.
+  if (runtime.player.cart >= 0) session.handle('train', { index: runtime.player.cart }, startedAt)
 
   return {
     send(type, payload) {
@@ -76,8 +71,7 @@ export function createLocalServer({ id, name, onEvent }) {
         save()
         return
       }
-      if (type === 'race') race.ask('me', Date.now())
-      else session.handle(type, payload, Date.now())
+      session.handle(type, payload, Date.now())
     },
     close() {
       clearInterval(tickId)

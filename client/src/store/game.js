@@ -6,9 +6,9 @@ import { createProfile, createSession, guideDone } from '@shared/logic'
 
 /**
  * Everything the UI renders from. Written by the network layer (profile, events) and
- * the 10 Hz game ticker (where you are, your Grip) - never from a frame loop.
+ * the 10 Hz game ticker (where you are, your throw) - never from a frame loop.
  *
- * Components must select narrowly (`useGame((s) => s.profile.wins)`), so a step's XP
+ * Components must select narrowly (`useGame((s) => s.profile.cash)`), so a push of rice
  * re-renders the level bar and nothing else.
  */
 
@@ -43,41 +43,33 @@ export const useGame = create((set) => ({
   knobs: knobValues(),
 
   /**
-   * Where you are: section of the climb (-1 lobby), body stand, treadmill run on / stood at.
+   * Where you are: at which shelf, egg or cart (`near`; `cart` is the one you're pushing), and
+   * `place`: 'field' | 'throw' | ''.
    */
-  zone: { section: -1, stand: -1, pad: -1, padNear: -1 },
-  /** Which treadmills you may use. */
-  openPads: [true],
-  /** Grip left, or -1 while there's nothing to show. */
-  grip: -1,
+  zone: { stand: -1, egg: -1, cart: -1, near: -1, place: '' },
+  /** Your throw: { phase, ...what it came to }, or null (game/throwing.js). */
+  flight: null,
+  /** Whether Auto Roll is switched on, once you own it. */
+  autoRoll: true,
 
   /** Which modal panel is open: 'rebirth' | 'daily' | 'gifts' | 'store' | ... */
   panel: null,
-  /** What your legs trained while you were gone: { ms, xp, from, to }. */
+  /** What you trained while you were gone: { ms, power, from, to }. */
   away: null,
 
-  /** The Wins just brought home: { stage, wins, total, id }. */
-  win: null,
-  /** A body just unlocked, shown off full screen: { id }. */
+  /** A rice just bought, shown off full screen: { id }. */
   unlocked: null,
-  /** The rebirth just made: { rebirths, multiplier, treadmill }. */
+  /** An egg just opened: { egg, pet, isNew, count }. */
+  hatched: null,
+  /** The rebirth just made: { rebirths, multiplier, cart }. */
   reborn: null,
   /** The last level-up: { from, to, id }. */
   levelUp: null,
-  /** SLIPPED! and the like: { title, text, id }. */
-  notice: null,
-  /** The treadmill bubble to pop: { id, kind }, and how many got away. */
+  /** The gym's bubble to pop: { id, kind }, and how many got away. */
   bubble: null,
   missed: 0,
   /** A popped bubble's boost: { kind, until }. */
   boost: null,
-  /**
-   * The room's race, as the server last told it (shared/race.js), or null: with `mine`, your
-   * own line in it; `running`, whether you're still at it; `since` and `until`, on this clock.
-   */
-  race: null,
-  /** Who's ahead of you, plus one. */
-  racePlace: 1,
   /** A short celebration banner: { text, id }. */
   toast: null,
 
@@ -88,8 +80,8 @@ export const useGame = create((set) => ({
   setNet: (patch) => set((s) => ({ net: { ...s.net, ...patch } })),
   setKnobs: (knobs) => set({ knobs }),
   setZone: (zone) => set({ zone }),
-  setOpenPads: (openPads) => set({ openPads }),
-  setGrip: (grip) => set({ grip }),
+  setFlight: (flight) => set({ flight }),
+  toggleAutoRoll: () => set((s) => ({ autoRoll: !s.autoRoll })),
   setPlayable: () => set({ playable: true }),
   setArrived: (arrived) => set({ arrived }),
   setLeaderboards: (leaderboards) => set({ leaderboards }),
@@ -99,18 +91,14 @@ export const useGame = create((set) => ({
   togglePanel: (panel) => set((s) => ({ panel: s.panel === panel ? null : panel })),
 
   setAway: (away) => set({ away, panel: 'away' }),
-  setWin: (win) => set({ win }),
   setUnlocked: (unlocked) => set({ unlocked }),
+  setHatched: (hatched) => set({ hatched }),
   setReborn: (reborn) => set({ reborn }),
   showLevelUp: (from, to) => set({ levelUp: { from, to, id: Date.now() } }),
   clearLevelUp: () => set({ levelUp: null }),
-  showNotice: (notice) => set({ notice: { ...notice, id: Date.now() } }),
-  clearNotice: () => set({ notice: null }),
   setBubble: (bubble) => set({ bubble }),
   setMissed: (missed) => set({ missed, bubble: null }),
   setBoost: (boost) => set({ boost, bubble: null }),
-  setRace: (race) => set({ race }),
-  setRacePlace: (racePlace) => set({ racePlace }),
   showToast: (text) => set({ toast: { text, id: Date.now() } }),
   clearToast: () => set({ toast: null }),
 }))

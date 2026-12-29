@@ -1,11 +1,11 @@
-import { priceOf } from '@shared/balance'
-import { formatFull, formatNumber } from '@shared/format'
+import { PRODUCTS } from '@shared/balance'
+import { formatNumber } from '@shared/format'
 
 import { actions } from '../../net/actions'
 import { useGame } from '../../store/game'
 import Icon from '../Icon'
 import StrokeText from '../StrokeText'
-import { brick, COLORS, GRADIENTS, u } from './style'
+import { brick, COLORS, u } from './style'
 
 /** Red circular "!" attention badge. */
 export function AlertBadge({ size = 44, style }) {
@@ -35,32 +35,24 @@ export function KeyCap({ children }) {
   )
 }
 
-/** What `sku` costs you now: the trophy and the Wins, golden once you have them. */
-export function Price({ sku, size = 34, before = null }) {
-  const price = useGame((s) => priceOf(sku, s.profile.level))
-  const enough = useGame((s) => s.profile.wins >= price)
+/** An amount of Cash. */
+export function Cash({ amount, size = 34, fill = '#8dff5c' }) {
   return (
     <span className="inline-flex items-center" style={{ gap: u(size * 0.14), fontSize: u(size), lineHeight: 1 }}>
-      {before && <StrokeText stroke={u(size * 0.24)}>{before}</StrokeText>}
-      <Icon name="trophy" size={u(size * 1.1)} />
-      <StrokeText stroke={u(size * 0.24)} fill={enough ? '#ffe14a' : '#ffffff'}>
-        {formatNumber(price)}
+      <Icon name="cash" size={u(size * 1.15)} />
+      <StrokeText stroke={u(size * 0.24)} fill={fill}>
+        ${formatNumber(amount)}
       </StrokeText>
     </span>
   )
 }
 
-/** An amount of Wins with its trophy. */
-export function Wins({ amount, size = 34 }) {
-  return (
-    <span className="inline-flex items-center" style={{ gap: u(size * 0.14), fontSize: u(size), lineHeight: 1 }}>
-      <Icon name="trophy" size={u(size * 1.1)} />
-      <StrokeText stroke={u(size * 0.24)} gradient={GRADIENTS.gold}>
-        {formatFull(amount)}
-      </StrokeText>
-    </span>
-  )
+/** What something costs: green once you have it. */
+export function Cost({ amount, size = 34 }) {
+  const enough = useGame((s) => s.profile.cash >= amount)
+  return <Cash amount={amount} size={size} fill={enough ? '#8dff5c' : '#ffffff'} />
 }
+export const Price = ({ sku, size }) => <Cost amount={PRODUCTS[sku].price} size={size} />
 
 /**
  * The game's studded toy-brick button: a flat bright face with a light top edge, a black
@@ -82,7 +74,7 @@ export function ChunkyButton({ onClick, face = COLORS.blue, className = '', styl
   )
 }
 
-/** A button that buys `sku` with Wins; short of them, the server says how many are missing. */
+/** A button that buys `sku` with Cash; short of them, the server says how many are missing. */
 export function BuyButton({ sku, ...props }) {
   return <ChunkyButton onClick={() => actions.buy(sku)} {...props} />
 }

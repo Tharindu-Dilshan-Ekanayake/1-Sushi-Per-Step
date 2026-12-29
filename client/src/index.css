@@ -10,8 +10,8 @@
    */
   --px-screen: clamp(0.3px, min(100vw / 1920, 100vh / 1080), 1.4px);
   --px: var(--px-screen);
-  /* The toy bricks' studs, laid over a colour (.pp-studs, .pp-chunky). */
-  --studs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M13 27V13h14' fill='none' stroke='%23fff' stroke-opacity='.2' stroke-width='4'/%3E%3Cpath d='M13 29h16V13' fill='none' stroke='%23000' stroke-opacity='.1' stroke-width='3'/%3E%3C/svg%3E");
+  /* The toy bricks' round studs, laid over a colour (.pp-studs, .pp-chunky). */
+  --studs: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20.8' cy='21.2' r='11.5' fill='%23000' fill-opacity='.1'/%3E%3Ccircle cx='20' cy='20' r='11' fill='%23fff' fill-opacity='.13'/%3E%3Cpath d='M12.6 25.6A9.3 9.3 0 0 1 25.6 12.6' fill='none' stroke='%23fff' stroke-opacity='.24' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 
 /*
@@ -43,8 +43,10 @@
   left: calc(var(--px) * 14);
   top: calc(var(--px) * 160);
 }
-.hud-left-climb {
-  top: calc(var(--px) * 66);
+/* Rebirths, Power and Cash: bottom left; with a joystick there, over the menu instead (LeftMenu.jsx). */
+.hud-stats {
+  left: calc(var(--px) * 24);
+  bottom: calc(var(--px) * 18);
 }
 .hud-offers {
   --offers-top: calc(var(--px) * 296);
@@ -67,11 +69,21 @@
   right: 0;
   bottom: calc(var(--px) * 6);
 }
+/* The meter at the line: low enough to see down the track over it. */
+.hud-meter {
+  bottom: calc(var(--px) * 44);
+}
+/* Held upright there's no room beside the button in the corner. */
+@media (orientation: portrait) {
+  .hud-meter {
+    bottom: calc(max(var(--px) * 92, 40px) + var(--px) * 70);
+  }
+}
 .hud-boost {
   left: 0;
   right: 0;
   justify-content: center;
-  bottom: calc(var(--px) * 294);
+  bottom: calc(var(--px) * 230);
 }
 .daily-grid {
   grid-template-columns: repeat(7, 1fr);
@@ -114,13 +126,11 @@
     --px: clamp(0.3px, min(100vw / 1000, 100vh / 1900), 1.4px);
   }
   /* The strip above belongs to what hangs from the top: a hint and a card under it. */
-  .hud-left,
-  .hud-left-guided {
+  .hud-left {
     top: calc(var(--px) * 330);
   }
-  /* No cards up the climb: higher, off the stage's title. */
-  .hud-left-climb:not(.hud-left-guided) {
-    top: calc(var(--px) * 200);
+  .hud-stats {
+    bottom: calc(var(--px) * 190);
   }
   .hud-offers {
     --offers-top: calc(var(--px) * 330);
@@ -130,9 +140,9 @@
   .hud-offers-card {
     visibility: hidden;
   }
-  /* In the offers' place, clear of your Wins on the left. */
+  /* In the offers' place, clear of the menu on the left and the cog on the right. */
   .hud-card {
-    margin-left: calc(var(--px) * 460);
+    margin-left: calc(var(--px) * 90);
   }
   .daily-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -179,7 +189,7 @@
     transform: scale(0.68);
   }
 }
-/* A phone's browser bars leave this little: the Starter Pack is in the shop as well. */
+/* A phone's browser bars leave this little. */
 @media (max-height: 270px) {
   .touch-joy-rest {
     transform: scale(0.5);
@@ -188,11 +198,6 @@
 @media (orientation: portrait) and (max-height: 560px) {
   .touch-joy-rest {
     transform: scale(0.68);
-  }
-}
-@media (orientation: landscape) and (max-height: 270px) {
-  .hud-offers-touch .hud-starter {
-    display: none;
   }
 }
 
@@ -368,35 +373,6 @@ canvas {
   animation: pp-banner 3.6s ease-out forwards;
 }
 
-/* SLIPPED!: slams in, shakes, fades. */
-@keyframes pp-notice {
-  0% {
-    transform: scale(2.2);
-    opacity: 0;
-  }
-  9% {
-    transform: scale(0.94) rotate(-2deg);
-    opacity: 1;
-  }
-  14% {
-    transform: scale(1.03) rotate(1.5deg);
-  }
-  20% {
-    transform: none;
-  }
-  78% {
-    transform: none;
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-12%) scale(0.96);
-    opacity: 0;
-  }
-}
-.pp-notice {
-  animation: pp-notice 2.4s ease-out forwards;
-}
-
 @keyframes pp-pop-in {
   0% {
     transform: scale(0);
@@ -414,7 +390,7 @@ canvas {
   animation: pp-pop-in 0.35s ease-out both;
 }
 
-/* Back in the lobby with a win: in with a bounce, and gone after its moment. */
+/* A rice just bought: in with a bounce, and gone after its moment. */
 @keyframes pp-result {
   0% {
     transform: scale(0.3);
@@ -482,6 +458,91 @@ canvas {
 }
 
 /* A burst of light turning behind something. */
+/* The film of a PERFECT throw: a flash, the word, one name after another, and lines racing by. */
+@keyframes pp-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.pp-flash {
+  animation: pp-flash 0.4s ease-out both;
+}
+@keyframes pp-perfect {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  18% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  28%,
+  75% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+.pp-perfect {
+  animation: pp-perfect 0.95s ease-out both;
+}
+@keyframes pp-slam {
+  from {
+    transform: scale(1.9) rotate(-5deg);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-3deg);
+    opacity: 1;
+  }
+}
+.pp-slam {
+  animation: pp-slam 0.13s ease-out both;
+}
+@keyframes pp-title-out {
+  0%,
+  45% {
+    transform: rotate(-3deg);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-3deg) translateY(-30%);
+    opacity: 0;
+  }
+}
+/* The distance waits for the throw's name to have gone. */
+@keyframes pp-late {
+  from {
+    opacity: 0;
+  }
+}
+.pp-late {
+  animation: pp-late 0.25s linear 0.6s both;
+}
+.pp-title-out {
+  animation: pp-title-out 0.9s ease-in both;
+}
+@keyframes pp-streaks {
+  0% {
+    transform: scale(1);
+  }
+  33% {
+    transform: scale(-1.08, 1.08);
+  }
+  66% {
+    transform: scale(1.04, -1.04);
+  }
+}
+.pp-streaks {
+  animation: pp-streaks 0.24s steps(1) infinite;
+}
+
 @keyframes pp-rays {
   to {
     transform: rotate(360deg);
@@ -521,24 +582,28 @@ canvas {
   animation: pp-bump 0.35s ease-out;
 }
 
-/* The centipede on the loading screen (LoadingCentipede.jsx). */
-.pp-crawl-ball {
-  animation: pp-crawl-ball 0.32s ease-in-out infinite alternate;
+/* The sushi on the loading screen (LoadingSushi.jsx): hopping along as it rolls. */
+.pp-sushi {
+  animation: pp-sushi 0.55s cubic-bezier(0.35, 0, 0.65, 1) infinite alternate;
 }
-.pp-crawl-leg {
-  transform-origin: 50% 10%;
-  animation: pp-crawl-leg 0.32s ease-in-out infinite alternate;
+.pp-sushi-roll {
+  animation: pp-rays 1.4s linear infinite;
 }
-@keyframes pp-crawl-ball {
+@keyframes pp-sushi {
   to {
-    transform: translateY(-0.45em);
+    transform: translateY(-0.9em);
   }
 }
-@keyframes pp-crawl-leg {
+
+/* The egg about to hatch. */
+.pp-egg {
+  animation: pp-egg 0.16s ease-in-out 6 alternate;
+}
+@keyframes pp-egg {
   from {
-    transform: rotate(-32deg);
+    transform: rotate(-9deg);
   }
   to {
-    transform: rotate(32deg);
+    transform: rotate(9deg);
   }
 }

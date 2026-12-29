@@ -1,5 +1,5 @@
-import { rebirthLevel, rebirthMultiplier } from '@shared/balance'
-import { formatMultiplier } from '@shared/format'
+import { CARTS, levelCap, rebirthMultiplier } from '@shared/balance'
+import { formatMultiplier, formatNumber } from '@shared/format'
 import { canRebirth } from '@shared/logic'
 
 import { sfx } from '../../audio/sfx'
@@ -37,12 +37,14 @@ function Line({ icon, face, before, after }) {
   )
 }
 
-/** Trade your level for more XP from every step, forever. Wins and bodies stay. */
+/** Trade your level and Power for three times the Power from every push, forever. The rest stays. */
 export function RebirthPanel() {
   const rebirths = useGame((s) => s.profile.rebirths)
   const level = useGame((s) => s.profile.level)
   const ready = useGame((s) => canRebirth(s.profile))
-  const need = rebirthLevel(rebirths)
+  const power = useGame((s) => s.profile.power)
+  const need = levelCap(rebirths)
+  const cart = CARTS.find((c) => c.rebirths === rebirths + 1)
   return (
     <Panel title={`Rebirth ${rebirths + 1}`} icon="rebirth" width={950} tint="128 26 44">
       <div className="flex flex-col" style={{ gap: u(12) }}>
@@ -50,11 +52,18 @@ export function RebirthPanel() {
           <StrokeText stroke={u(7)}>Before</StrokeText>
           <StrokeText stroke={u(7)}>After</StrokeText>
         </div>
-        <Line icon="bolt" face={COLORS.blue} before={`XP Boost: ${formatMultiplier(rebirthMultiplier(rebirths))}`} after={`XP Boost: ${formatMultiplier(rebirthMultiplier(rebirths + 1))}`} />
-        <Line icon="legs" face={COLORS.orange} before={`Level: ${level}`} after="Level: 1" />
+        <Line icon="power" face={COLORS.blue} before={`${formatMultiplier(rebirthMultiplier(rebirths))} Power`} after={`${formatMultiplier(rebirthMultiplier(rebirths + 1))} Power`} />
+        <Line icon="throw" face={COLORS.orange} before={`${formatNumber(power)} • Lv ${level}`} after="100 • Lv 1" />
+        {cart && (
+          <span className="text-center" style={{ fontSize: u(34) }}>
+            <StrokeText stroke={u(7)} fill={cart.color}>
+              Opens the x{cart.mult} cart at the gym!
+            </StrokeText>
+          </span>
+        )}
         <span className="text-center" style={{ fontSize: u(32), marginTop: u(6) }}>
           <StrokeText stroke={u(7)} fill="#d99bff">
-            Rebirth resets your level!
+            Resets your Power and level. You keep the rest!
           </StrokeText>
         </span>
         <div className="relative mx-auto overflow-hidden" style={{ width: '80%', height: u(66), background: '#1f2433', border: `${u(5)} solid #ffffff`, borderRadius: u(4) }}>

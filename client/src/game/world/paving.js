@@ -9,7 +9,7 @@ const covers = ([x0, x1, z0, z1], x, z) => x > x0 && x < x1 && z > z0 && z < z1
 
 /**
  * A floor at height 0 in several colours, with nothing lying on anything: `layers`
- * ({ at: [x0, x1, z0, z1], color, style }, later ones on top) are cut along each other's
+ * ({ at: [x0, x1, z0, z1], color, style }, later ones on top; a `hole` leaves its part out) are cut along each other's
  * edges and only the top one is kept. So no two surfaces can flicker through each other,
  * however far off they are, and each pixel of ground is drawn once.
  *
@@ -30,9 +30,9 @@ export function pave([x0, x1, z0, z1], layers) {
     }
   }
   const floor = new PropBuilder()
-  layers.forEach(({ color, style = STYLE.STUDS }, n) => {
+  layers.forEach(({ color, style = STYLE.STUDS, hole }, n) => {
     const count = corners[n].length / 3
-    if (!count) return
+    if (!count || hole) return
     const g = new BufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array(corners[n]), 3))
     g.setAttribute('normal', new BufferAttribute(new Float32Array(count * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))

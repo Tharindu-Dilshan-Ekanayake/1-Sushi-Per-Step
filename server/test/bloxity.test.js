@@ -42,7 +42,7 @@ test('Boxity URLs come from the environment, production only as the fallback', (
   assert.equal(local.matchmakerUrl, 'https://play.bloxity.io')
   assert.equal(local.portalUrl, 'https://bloxity.io')
   assert.equal(local.staticUrl, 'https://static.bloxity.io')
-  assert.equal(local.gameSlug, '1-centipede-legs')
+  assert.equal(local.gameSlug, '1-sushi-per-step')
   assert.equal(local.hosted, false)
   assert.equal(hosted.apiUrl, 'https://api.stage.example', 'trailing slash trimmed')
   assert.equal(hosted.gameSlug, 'tire')
@@ -97,17 +97,17 @@ test('Boxity down: the player still gets in, as an unverified guest', async () =
 
 test('an ad pays only when Boxity says the token is valid', async () => {
   const yes = fakeFetch(() => ({ body: { valid: true } }))
-  assert.equal(await verifyAdReward('r1', 'xp-boost', { fetchImpl: yes, settings: hosted }), true)
+  assert.equal(await verifyAdReward('r1', 'rice-boost', { fetchImpl: yes, settings: hosted }), true)
   assert.equal(yes.calls[0].url, 'https://api.stage.example/v1/ads/reward/verify')
   assert.deepEqual(yes.calls[0].body, { gameSlug: 'tire', rewardToken: 'r1' })
-  assert.equal(await verifyAdReward('r1', 'xp-boost', { fetchImpl: fakeFetch(() => ({ body: { valid: 'true' } })), settings: hosted }), false)
+  assert.equal(await verifyAdReward('r1', 'rice-boost', { fetchImpl: fakeFetch(() => ({ body: { valid: 'true' } })), settings: hosted }), false)
   const other = (placement) => ({ fetchImpl: fakeFetch(() => ({ body: { valid: true, placement } })), settings: hosted })
-  assert.equal(await verifyAdReward('r1', 'xp-boost', other('xp-boost')), true)
-  assert.equal(await verifyAdReward('r1', 'xp-boost', other('wins-boost')), false, 'watched for something else')
+  assert.equal(await verifyAdReward('r1', 'rice-boost', other('rice-boost')), true)
+  assert.equal(await verifyAdReward('r1', 'rice-boost', other('cash-boost')), false, 'watched for something else')
   const down = fakeFetch(() => {
     throw new Error('timeout')
   })
-  assert.equal(await verifyAdReward('r1', 'xp-boost', { fetchImpl: down, settings: hosted }), false)
+  assert.equal(await verifyAdReward('r1', 'rice-boost', { fetchImpl: down, settings: hosted }), false)
 })
 
 // --- Leaderboards ----------------------------------------------------------------
@@ -115,8 +115,8 @@ test('an ad pays only when Boxity says the token is valid', async () => {
 test('leaderboard scores are whole numbers from the profile', () => {
   const p = createProfile('a', 'A')
   Object.assign(p, { rebirths: 3 })
-  Object.assign(p.stats, { totalWins: 1234.6, playtime: 3599 })
-  assert.deepEqual(leaderboardScores(p), { rebirths: 3, wins: 1234, playtime: 59 })
+  Object.assign(p.stats, { totalCash: 1234.6, playtime: 3599 })
+  assert.deepEqual(leaderboardScores(p), { rebirths: 3, cash: 1234, playtime: 59 })
   assert.deepEqual(
     BLOXITY_LEADERBOARDS.map((b) => b.id),
     Object.keys(leaderboardScores(p)),
@@ -128,7 +128,7 @@ test('only changed scores are reported, as legion_<id>', () => {
   p.rebirths = 2
   const lastSent = new Map([
     ['legion_a|rebirths', 2],
-    ['legion_a|wins', 0],
+    ['legion_a|cash', 0],
   ])
   assert.deepEqual(changedScores([{ id: 'a', profile: p }], lastSent), [{ board: 'playtime', userId: 'legion_a', score: 0 }])
   assert.deepEqual(
@@ -138,11 +138,11 @@ test('only changed scores are reported, as legion_<id>', () => {
 })
 
 test('reports go in batches of 200; failed batches are retried later', async () => {
-  const scores = Array.from({ length: 450 }, (_, i) => ({ board: 'wins', userId: `legion_${i}`, score: i }))
+  const scores = Array.from({ length: 450 }, (_, i) => ({ board: 'cash', userId: `legion_${i}`, score: i }))
   let n = 0
   const fetchImpl = fakeFetch(() => {
     n += 1
-    return n === 2 ? { status: 500 } : { body: { accepted: 1, dropped: { wins: 0 } } }
+    return n === 2 ? { status: 500 } : { body: { accepted: 1, dropped: { cash: 0 } } }
   })
   const lastSent = new Map()
   await sendScores(scores, lastSent, { token: 'rt', settings: hosted, fetchImpl })
@@ -154,7 +154,7 @@ test('reports go in batches of 200; failed batches are retried later', async () 
   assert.equal(fetchImpl.calls[0].init.headers.Authorization, 'Bearer rt')
   assert.deepEqual(fetchImpl.calls[0].body.boards, BLOXITY_LEADERBOARDS)
   assert.equal(lastSent.size, 250, 'the failed batch is not marked as sent')
-  assert.equal(lastSent.has('legion_250|wins'), false)
+  assert.equal(lastSent.has('legion_250|cash'), false)
 })
 
 // --- Database (SQLite in memory) -------------------------------------------------
@@ -164,14 +164,14 @@ after(() => closeStorage())
 
 test('guest progress carries into a new account once', async () => {
   const guest = createProfile('guest-g1', 'Guesty')
-  guest.wins = 777
+  guest.cash = 777
   guest.rebirths = 2
   await saveProfile(guest, 'x')
   assert.equal(await carryOverGuest('acc7', ['nope', 'g1'], 'Seven'), 'guest-g1', 'found under its guest- spelling')
   const carried = await loadProfile('acc7', 'Seven', 'x')
   assert.equal(carried.id, 'acc7')
   assert.equal(carried.name, 'Seven')
-  assert.equal(carried.wins, 777)
+  assert.equal(carried.cash, 777)
   assert.equal(carried.rebirths, 2)
   assert.equal(await carryOverGuest('acc8', ['guest-g1'], 'Eight'), null, 'never copied twice')
   assert.equal(await carryOverGuest('acc7', ['guest-g1'], 'Seven'), null)
@@ -180,7 +180,7 @@ test('guest progress carries into a new account once', async () => {
 
   // An account that already has progress keeps it.
   const other = createProfile('guest-g2', 'G2')
-  other.wins = 5
+  other.cash = 5
   await saveProfile(other, 'x')
   assert.equal(await carryOverGuest('acc7', ['guest-g2'], 'Seven'), null)
   assert.equal(await carryOverGuest('acc10', ['guest-g2'], 'Ten'), 'guest-g2', 'still unused, so still available')

@@ -1,10 +1,10 @@
 import { Vector3 } from 'three'
 
-import { HAT_IDS } from '@shared/balance'
+import { HAT_IDS, PET_INDEX, RICE_INDEX } from '@shared/balance'
 import { emoteId } from '@shared/emotes'
+import { THROW } from '@shared/world'
 
-import { createCreature, creatures, setBody } from '../game/critter/creatures'
-import { TREADMILL_LAY } from '../game/runtime'
+import { avatars, createAvatar } from '../game/avatar/avatars'
 
 /**
  * Other players, as the network last described them. Network callbacks write here;
@@ -42,23 +42,19 @@ export function upsertRemotePlayer(sessionId, state) {
       uid: '',
       snaps: [],
       position: new Vector3(state.x, state.y, state.z),
-      /** The surface they're on and their heading along it (shared/mover.js). */
-      n: 0,
       yaw: state.rotY,
       speed: 0,
       anim: 'idle',
       emote: '',
-      running: false,
-      inAir: false,
-      layOnPad: { ...TREADMILL_LAY, soft: true },
+      petsKey: '',
       /** Their avatar's outfit, parsed from `look`; `lookKey` is the raw string. */
       look: null,
       lookKey: '',
       /** The funny hat they wear ('' = none). */
       hat: '',
-      creature: createCreature(),
+      avatar: createAvatar(),
     }
-    creatures.add(r.creature)
+    avatars.add(r.avatar)
     remotePlayers.set(sessionId, r)
     news = true
   }
@@ -66,8 +62,17 @@ export function upsertRemotePlayer(sessionId, state) {
   r.uid = state.uid || ''
   r.anim = state.anim
   r.emote = emoteId(state.emote)
-  r.creature.segments = Math.max(1, Math.round((state.legs || 4) / 2))
-  if (state.body && r.creature.body !== state.body) setBody(r.creature, state.body)
+  const { avatar } = r
+  const { roll } = avatar
+  const rice = Number(state.rice) || 0
+  // It was there a moment ago and they're at the line: off down the track with it.
+  if (roll.rice > 0 && rice === 0 && roll.r > 0 && state.z < THROW.line + 3) avatar.thrownRoll = { x: roll.x, y: roll.y, z: roll.z, r: roll.r, spin: roll.spin, using: roll.using, high: roll.y - roll.r, age: 0 }
+  roll.rice = rice
+  roll.using = Object.hasOwn(RICE_INDEX, state.using) ? state.using : 'white'
+  if (state.pets !== r.petsKey) {
+    r.petsKey = state.pets
+    avatar.team = String(state.pets || '').split(',').filter((id) => Object.hasOwn(PET_INDEX, id)).slice(0, 3)
+  }
   if (state.look !== r.lookKey) {
     r.lookKey = state.look
     try {
@@ -83,8 +88,8 @@ export function upsertRemotePlayer(sessionId, state) {
     news = true
   }
   const last = r.snaps[r.snaps.length - 1]
-  if (!last || last.x !== state.x || last.y !== state.y || last.z !== state.z || last.r !== state.rotY || last.n !== state.surf) {
-    r.snaps.push({ t: performance.now(), x: state.x, y: state.y, z: state.z, r: state.rotY, n: Math.min(5, state.surf || 0) })
+  if (!last || last.x !== state.x || last.y !== state.y || last.z !== state.z || last.r !== state.rotY) {
+    r.snaps.push({ t: performance.now(), x: state.x, y: state.y, z: state.z, r: state.rotY })
     if (r.snaps.length > MAX_SNAPSHOTS) r.snaps.shift()
   }
   if (news) changed()
@@ -93,7 +98,7 @@ export function upsertRemotePlayer(sessionId, state) {
 export function removeRemotePlayer(sessionId) {
   const r = remotePlayers.get(sessionId)
   if (!r) return
-  creatures.delete(r.creature)
+  avatars.delete(r.avatar)
   remotePlayers.delete(sessionId)
   changed()
 }

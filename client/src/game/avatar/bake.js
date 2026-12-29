@@ -3,10 +3,8 @@ import {
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
-  Color,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
   NearestFilter,
   SRGBColorSpace,
   Vector3,
@@ -14,29 +12,32 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 
-import { assetUrls, baseBodyUrl, HAT_BONE, isRealId, skinCompositeUrl, skinIdOrDefault, WORN_SLOTS } from '../../bloxity/avatarAssets'
+import { assetUrls, baseBodyUrl, isRealId, PART_SLOTS, skinCompositeUrl, skinIdOrDefault, WORN_SLOTS } from '../../bloxity/avatarAssets'
 import { loadCharacterGLB, loadOBJ, loadPartGLB, loadTexture } from '../../bloxity/avatarLoader'
 import { getSDK, safeCall } from '../../bloxity/sdk'
 import { applyPart, collectRig } from './avatarRig'
-import { DEFAULT_LEGS, FIRST } from './creatures'
+import { avatarMaterial, PIVOTS } from './avatarMaterial'
+import { FIRST, TALL } from './avatars'
 
 /**
- * The head on the front of a centipede: the player's own Bloxity head, face, hair, hat
- * and mask. Everything is baked once into one still mesh with one small texture, so a
- * head is a single draw call whatever is worn, and costs nothing per frame.
+ * A player's own Bloxity avatar - body, face, clothes, hair, hat and mask - baked once into one
+ * mesh with one small texture. Each corner knows which arm or leg it's on, and the shader
+ * turns those (avatarMaterial.js): an avatar is a single draw call whatever is worn.
  */
 
-/** Height of a head without its hair, in metres, neck to crown. */
-const HEAD_HEIGHT = 0.86
-/** Worn on the head; anything else has nowhere to go on a centipede. */
-const HEADWEAR = ['hair', 'hat', 'mask']
-/** An item with more triangles than this isn't worn: one hat mustn't outweigh the lobby. */
-const MAX_ITEM_TRIANGLES = 4000
+/** Worn on top of the body. The texture has room for three: a mask goes before a back item. */
+const WORN = ['hair', 'hat', 'mask', 'back']
+/** Each body part's number in `aLimb`. */
+const LIMB = { arm_L: 1, arm_R: 2, leg_L: 3, leg_R: 4 }
+const limbOfBone = (name) => {
+  const m = /^(Arm|Leg)([LR])/.exec(name)
+  return m ? LIMB[`${m[1].toLowerCase()}_${m[2]}`] : 0
+}
 
 const _v = new Vector3()
 const _m = new Matrix4()
 
-/** One texture for the whole head: skin, hair, hat and mask in its four quarters. */
+/** One texture for all of it: skin, hair, hat and mask in its four quarters. */
 function createAtlas(size) {
   const canvas = document.createElement('canvas')
   canvas.width = size
@@ -79,16 +80,24 @@ function fitUv(geometry, cell) {
   }
 }
 
-const makeMaterial = (map) => new MeshLambertMaterial({ map })
-
-function headMesh(geometry, canvas) {
-  const mesh = new Mesh(geometry, makeMaterial(atlasTexture(canvas)))
+function avatarMesh(geometry, canvas, limbs, pivots) {
+  geometry.computeBoundingSphere()
+  // Room for arms in the air.
+  geometry.boundingSphere.radius *= 1.3
+  const mesh = new Mesh(geometry, avatarMaterial(atlasTexture(canvas), limbs, pivots))
+  mesh.userData.pivots = pivots
   mesh.castShadow = true
   mesh.renderOrder = FIRST
   return mesh
 }
 
-export function disposeHead(mesh) {
+/** Says all of `geometry` is on limb `n` (0 = none). */
+function markLimb(geometry, n) {
+  geometry.setAttribute('aLimb', new BufferAttribute(new Float32Array(geometry.getAttribute('position').count).fill(n), 1))
+  return geometry
+}
+
+export function disposeAvatar(mesh) {
   mesh.parent?.remove(mesh)
   mesh.geometry.dispose()
   mesh.material.map?.dispose()
@@ -96,21 +105,25 @@ export function disposeHead(mesh) {
 }
 
 /**
- * A plain blocky head for while the real one loads, or if it can't: skin, eyes, a smile
- * and brown hair. Also what gets the heads' shader compiled before the game starts.
+ * A plain blocky player for while the real one loads, or if it can't: skin, eyes, a smile,
+ * brown hair, a red shirt and blue trousers. Also what gets the avatars' shader compiled
+ * before the game starts.
  */
-export function createFallbackHead() {
+export function createPlainAvatar(limbs) {
   const canvas = createAtlas(64)
   const g = canvas.getContext('2d')
-  g.fillStyle = '#f3d2ae'
-  g.fillRect(0, 0, 64, 64)
-  g.fillStyle = '#20222b'
-  g.fillRect(9, 11, 3, 6)
-  g.fillRect(20, 11, 3, 6)
-  g.fillRect(12, 22, 8, 2)
-  g.fillStyle = '#7a4a22'
-  g.fillRect(32, 0, 32, 32)
-  const box = (sx, sy, sz, x, y, z, cell, face) => {
+  const fill = (color, x, y, w, h) => {
+    g.fillStyle = color
+    g.fillRect(x, y, w, h)
+  }
+  fill('#f3d2ae', 0, 0, 32, 32)
+  fill('#20222b', 9, 11, 3, 6)
+  fill('#20222b', 20, 11, 3, 6)
+  fill('#20222b', 12, 22, 8, 2)
+  fill('#7a4a22', 32, 0, 32, 32)
+  fill('#e8483c', 0, 32, 32, 32)
+  fill('#2f5fc4', 32, 32, 32, 32)
+  const box = (sx, sy, sz, x, y, z, cell, limb = 0, face = false) => {
     const b = new BoxGeometry(sx, sy, sz).toNonIndexed().translate(x, y, z)
     const uv = b.getAttribute('uv')
     // Only the front (+Z, the box's fifth side) shows the face; the rest is plain.
@@ -119,16 +132,27 @@ export function createFallbackHead() {
       else if (cell === 0) uv.setY(i, 1 - uv.getY(i))
     }
     fitUv(b, cell)
-    return b
+    return markLimb(b, limb)
   }
-  const parts = [box(0.78, 0.78, 0.74, 0, 0.42, 0, 0, true), box(0.88, 0.3, 0.86, 0, 0.82, -0.03, 1), box(0.88, 0.5, 0.2, 0, 0.55, -0.4, 1)]
+  const parts = [
+    box(1.6, 1.6, 1.5, 0, 5.6, 0, 0, 0, true),
+    box(1.8, 0.5, 1.7, 0, 6.35, -0.05, 1),
+    box(1.8, 1, 0.4, 0, 5.8, -0.75, 1),
+    box(2.5, 2.4, 1.2, 0, 3.6, 0, 2),
+    box(1.15, 2.4, 1.2, 1.9, 3.6, 0, 0, 1),
+    box(1.15, 2.4, 1.2, -1.9, 3.6, 0, 0, 2),
+    box(1.2, 2.4, 1.2, 0.62, 1.2, 0, 3, 3),
+    box(1.2, 2.4, 1.2, -0.62, 1.2, 0, 3, 4),
+  ]
   const geometry = mergeGeometries(parts, false)
   for (const part of parts) part.dispose()
-  return headMesh(geometry, canvas)
+  const scale = TALL / 6.4
+  geometry.scale(scale, scale, scale)
+  return { mesh: avatarMesh(geometry, canvas, limbs, PIVOTS.map((p) => p.map((v) => v * scale))), crown: 6.55 * scale }
 }
 
-/** A mesh's triangles as they stand in the rig's rest pose; only the head's, if `bones`. */
-function bakeSkinned(mesh, bones) {
+/** A mesh's triangles as they stand in the rig's rest pose, all on limb `limb`, or each on its bone's. */
+function bakeSkinned(mesh, limb) {
   const source = mesh.geometry
   const index = source.index
   const uv = source.getAttribute('uv')
@@ -142,25 +166,29 @@ function bakeSkinned(mesh, bones) {
   }
   const positions = []
   const uvs = []
+  const limbs = []
   for (let i = 0; i < count; i += 3) {
     const tri = [0, 1, 2].map((k) => (index ? index.getX(i + k) : i + k))
-    if (bones && !tri.every((v) => bones.has(boneOf(v)))) continue
     for (const v of tri) {
       mesh.getVertexPosition(v, _v).applyMatrix4(mesh.matrixWorld)
       positions.push(_v.x, _v.y, _v.z)
       uvs.push(uv ? uv.getX(v) : 0, uv ? uv.getY(v) : 0)
+      limbs.push(limb ?? limbOfBone(mesh.skeleton.bones[boneOf(v)]?.name ?? ''))
     }
   }
   if (positions.length === 0) return null
   const out = new BufferGeometry()
   out.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3))
   out.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
+  out.setAttribute('aLimb', new BufferAttribute(new Float32Array(limbs), 1))
   out.computeVertexNormals()
   return out
 }
 
+const trianglesOf = (geometry) => (geometry.index ?? geometry.getAttribute('position')).count / 3
+
 /** Everything in a loaded OBJ, placed by `matrix`, as one plain geometry. */
-function bakeItem(object, matrix) {
+function bakeItem(object, matrix, most) {
   const parts = []
   let triangles = 0
   object.updateMatrixWorld(true)
@@ -174,37 +202,8 @@ function bakeItem(object, matrix) {
     triangles += g.getAttribute('position').count / 3
     parts.push(g)
   })
-  if (parts.length === 0 || triangles > MAX_ITEM_TRIANGLES) return null
-  return parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
-}
-
-/**
- * The average colour of the trousers on a skin: what the centipede's legs are wearing.
- * Lightened, dark ones most: black legs under a body are only a dark smudge.
- */
-function trouserColor(canvas, rig) {
-  const uv = rig.partMeshes.leg_L?.geometry.getAttribute('uv')
-  if (!uv) return new Color(DEFAULT_LEGS)
-  const size = canvas.width / 2
-  const { data } = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, size, size)
-  let r = 0
-  let g = 0
-  let b = 0
-  let n = 0
-  for (let i = 0; i < uv.count; i += 1) {
-    const x = Math.min(size - 1, Math.max(0, Math.floor(uv.getX(i) * size)))
-    const y = Math.min(size - 1, Math.max(0, Math.floor(uv.getY(i) * size)))
-    const o = (y * size + x) * 4
-    if (data[o + 3] < 128) continue
-    r += data[o]
-    g += data[o + 1]
-    b += data[o + 2]
-    n += 1
-  }
-  if (n === 0) return new Color(DEFAULT_LEGS)
-  const color = new Color().setRGB(r / n / 255, g / n / 255, b / n / 255, SRGBColorSpace)
-  const { h, s, l } = color.getHSL({ h: 0, s: 0, l: 0 }, SRGBColorSpace)
-  return color.setHSL(h, Math.min(1, s * 1.15), 0.44 + 0.42 * l, SRGBColorSpace)
+  if (parts.length === 0 || triangles > most) return null
+  return markLimb(parts.length === 1 ? parts[0] : mergeGeometries(parts, false), 0)
 }
 
 /** The player's own uploaded character, if they wear one: { info, scene } or null. */
@@ -219,13 +218,16 @@ async function customCharacter(equipped, local) {
 }
 
 /**
- * Loads and bakes the head of an avatar wearing `equipped`. Resolves to
- * `{ mesh, legs }` (the mesh stands on its neck, facing +Z), or null if the avatar can't
- * be had - then the plain head stays.
+ * Loads and bakes the avatar wearing `equipped`. Resolves to `{ mesh, crown }` (standing on
+ * its feet, facing +Z; `crown` is how high the top of the head is), or null if it can't be
+ * had - then the plain one stays.
  *
- * @param {{ equipped?: object, proportions?: object, local?: boolean, atlas?: number }} options
+ * @param {{ equipped?: object, proportions?: object, local?: boolean, atlas?: number,
+ *           itemTriangles?: number, avatarTriangles?: number, limbs: object[] }} options `itemTriangles`: a worn item with
+ *   more isn't worn: one hat mustn't outweigh the lobby. `avatarTriangles`: the same for
+ *   everything on a player together, the hat and hair first.
  */
-export async function loadHead({ equipped, proportions, local = false, atlas = 512 }) {
+export async function loadAvatar({ equipped, local = false, atlas = 512, itemTriangles = 4000, avatarTriangles = 9000, limbs }) {
   const custom = await customCharacter(equipped, local)
   const base = custom?.scene ?? (await loadPartGLB(baseBodyUrl()))
   if (!base) return null
@@ -233,9 +235,15 @@ export async function loadHead({ equipped, proportions, local = false, atlas = 5
   const model = cloneSkeleton(base)
   const rig = collectRig(model)
   if (!rig.skeleton) return null
-  if (!custom && isRealId(equipped?.headId)) applyPart(rig, 'head', await loadPartGLB(assetUrls.part('head', equipped.headId)))
+  if (!custom) {
+    await Promise.all(
+      Object.entries(PART_SLOTS).map(async ([slot, { idKey }]) => {
+        if (isRealId(equipped?.[idKey])) applyPart(rig, slot, await loadPartGLB(assetUrls.part(slot, equipped[idKey])))
+      }),
+    )
+  }
 
-  // Skin (with the face, shirt and trousers drawn on), then whatever is on the head.
+  // Skin (with the face, shirt and trousers drawn on), then whatever is worn over it.
   let skin
   if (custom) skin = custom.info?.textureUrl ? await loadTexture(custom.info.textureUrl) : (rig.skinnedMeshes[0]?.material?.map ?? null)
   else {
@@ -244,10 +252,9 @@ export async function loadHead({ equipped, proportions, local = false, atlas = 5
   }
   if (!skin?.image) return null
   const worn = await Promise.all(
-    HEADWEAR.map(async (slot) => {
+    WORN.filter((slot) => isRealId(equipped?.[WORN_SLOTS[slot].idKey])).slice(0, 3).map(async (slot) => {
       const cfg = WORN_SLOTS[slot]
       const id = equipped?.[cfg.idKey]
-      if (!isRealId(id)) return null
       const [object, texture] = await Promise.all([loadOBJ(cfg.mesh(id)), loadTexture(cfg.texture(id))])
       return object && texture?.image ? { slot, object, texture } : null
     }),
@@ -256,20 +263,23 @@ export async function loadHead({ equipped, proportions, local = false, atlas = 5
   model.updateMatrixWorld(true)
   const canvas = createAtlas(atlas)
   drawCell(canvas, skin.image, 0)
-  const neck = rig.bones[HAT_BONE]?.bone
   const parts = []
   if (custom) {
-    const bones = new Set(rig.skeleton.bones.flatMap((b, i) => (b.name.startsWith(HAT_BONE) ? [i] : [])))
     for (const mesh of rig.skinnedMeshes) {
-      const part = bakeSkinned(mesh, bones)
+      const part = bakeSkinned(mesh)
       if (part) parts.push(part)
     }
   } else {
-    const part = rig.partMeshes.head && bakeSkinned(rig.partMeshes.head, null)
-    if (part) parts.push(part)
+    for (const slot of Object.keys(PART_SLOTS)) {
+      const part = rig.partMeshes[slot] && bakeSkinned(rig.partMeshes[slot], LIMB[slot] ?? 0)
+      if (part) parts.push(part)
+    }
   }
   if (parts.length === 0) return null
-  // The bare head sets the size and where the neck is.
+  let left = avatarTriangles - parts.reduce((sum, part) => sum + trianglesOf(part), 0)
+  // An uploaded character that's too heavy for the lobby: the plain one stays.
+  if (left < 0) return null
+  // The bare body sets the size and where the middle is.
   let minY = Infinity
   let maxY = -Infinity
   let minX = Infinity
@@ -290,14 +300,16 @@ export async function loadHead({ equipped, proportions, local = false, atlas = 5
 
   const accessoryMatrix = custom && getSDK()?.avatar?.characterAccessoryMatrix
   worn.forEach((item, i) => {
-    if (!item || !neck) return
-    const cfg = WORN_SLOTS[item.slot]
-    const placed = new Matrix4().copy(neck.matrixWorld)
+    const cfg = item && WORN_SLOTS[item.slot]
+    const bone = cfg && rig.bones[cfg.bone]?.bone
+    if (!bone) return
+    const placed = new Matrix4().copy(bone.matrixWorld)
     const fitted = accessoryMatrix ? safeCall(accessoryMatrix.bind(getSDK().avatar), custom.info, cfg.bone) : null
     if (Array.isArray(fitted) && fitted.length === 16) placed.multiply(new Matrix4().fromArray(fitted)).multiply(new Matrix4().makeTranslation(...cfg.model))
     else placed.multiply(new Matrix4().makeTranslation(...cfg.local))
-    const part = bakeItem(item.object, placed)
+    const part = bakeItem(item.object, placed, Math.min(itemTriangles, left))
     if (!part) return
+    left -= trianglesOf(part)
     drawCell(canvas, item.texture.image, i + 1)
     fitUv(part, i + 1)
     parts.push(part)
@@ -306,10 +318,18 @@ export async function loadHead({ equipped, proportions, local = false, atlas = 5
   const geometry = mergeGeometries(parts, false)
   for (const part of parts) part.dispose()
   if (!geometry) return null
-  const size = Math.min(1.4, Math.max(0.7, Number(proportions?.headScale) || 1))
-  const scale = (HEAD_HEIGHT * size) / Math.max(1e-3, maxY - minY)
-  geometry.translate(-(minX + maxX) / 2, -minY, -(minZ + maxZ) / 2)
+  const scale = TALL / Math.max(1e-3, maxY - minY)
+  const middle = [-(minX + maxX) / 2, -minY, -(minZ + maxZ) / 2]
+  geometry.translate(...middle)
   geometry.scale(scale, scale, scale)
-  geometry.computeBoundingSphere()
-  return { mesh: headMesh(geometry, canvas), legs: custom ? new Color(DEFAULT_LEGS) : trouserColor(canvas, rig) }
+  geometry.computeBoundingBox()
+  // Shoulders and hips: where the bones are, on a character of their own.
+  const pivots = ['ArmL1', 'ArmR1', 'LegL1', 'LegR1'].map((name, i) => {
+    const bone = custom && rig.bones[name]?.bone
+    const at = bone ? _v.setFromMatrixPosition(bone.matrixWorld).toArray() : PIVOTS[i]
+    return at.map((v, k) => (v + middle[k]) * scale)
+  })
+  // On its hair or its own hat, but not up on a long spike of it.
+  const crown = Math.min(TALL + 0.35, Math.max(TALL - 0.1, geometry.boundingBox.max.y - 0.03))
+  return { mesh: avatarMesh(geometry, canvas, limbs, pivots), crown }
 }

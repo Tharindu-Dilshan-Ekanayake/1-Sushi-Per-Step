@@ -7,15 +7,15 @@ import { lightGLSL } from '../materials'
 /**
  * Every word in the 3D world comes from one small texture: each letter drawn once, white
  * with a black outline, and tinted by the quad it's on. Stage lettering, price signs,
- * treadmill screens and floating labels all share it, however many there are.
+ * price tags and floating labels all share it, however many there are.
  *
  * Icons (a trophy, a lock...) and the arrow sit in the same texture as extra "letters":
  * write them in a text as the characters in ICONS.
  */
 
-const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?’.,+-/%•:<>'
+const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!?’.,+-/%•:<>$'
 /** Private-use characters standing for icons, by name. */
-export const ICONS = { trophy: '\uE000', lock: '\uE001', check: '\uE002', bolt: '\uE003' }
+export const ICONS = { trophy: '\uE000', lock: '\uE001', check: '\uE002', bolt: '\uE003', rebirth: '\uE004' }
 export const ARROW = '\uE010'
 const FONT = '"Fredoka One", "Arial Rounded MT Bold", sans-serif'
 
@@ -123,15 +123,11 @@ export function glyphsReady() {
 export const glyphOf = (char) => glyphs.get(char) ?? glyphs.get('?')
 export const hasGlyph = (char) => glyphs.has(char)
 
-/** Lettering nearer the camera than this (m) is gone; set by FollowCamera as you climb. */
-export const seeThrough = { value: 0 }
-
 const vertexShader = /* glsl */ `
   attribute vec4 aFill;
   attribute vec2 aOffset;
   attribute float aFade;
   uniform float uMaxDistance;
-  uniform float uSeeThrough;
   varying vec2 vUv;
   varying vec4 vFill;
   varying float vAlpha;
@@ -142,15 +138,14 @@ const vertexShader = /* glsl */ `
     vUv = uv;
     vFill = vec4(toyScreen(aFill.rgb), aFill.a);
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-    // Signs hanging in the air (STAGE 7) fade as the camera goes through them.
+    // Signs hanging in the air fade as the camera goes through them.
     vAlpha = smoothstep(1.5, 5.0, -mvPosition.z);
-    // And they're gone while they hang between the camera and you.
-    vAlpha *= smoothstep(uSeeThrough * 0.8, uSeeThrough + 0.01, -mvPosition.z);
     #ifdef BILLBOARD
       float d = -mvPosition.z;
       // Never fills the screen close up; fades out far off and at arm's length.
       mvPosition.xy += aOffset * clamp(d / 16.0, 0.42, 1.0);
-      float far = min(aFade, uMaxDistance);
+      // (A fade of 0 is for what has to be read from anywhere.)
+      float far = aFade > 0.0 ? min(aFade, uMaxDistance) : 170.0;
       vAlpha = (1.0 - smoothstep(far * 0.8, far, d)) * smoothstep(1.5, 4.0, d);
     #endif
     gl_Position = projectionMatrix * mvPosition;
@@ -198,7 +193,6 @@ export function textMaterial(kind) {
       polygonOffsetUnits: -2,
     })
     materials[kind].uniforms.map.value = glyphTexture()
-    materials[kind].uniforms.uSeeThrough = seeThrough
   }
   return materials[kind]
 }

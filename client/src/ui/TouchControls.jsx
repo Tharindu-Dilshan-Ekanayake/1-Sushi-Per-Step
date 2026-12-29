@@ -31,8 +31,8 @@ function release(stick, base, knob) {
 
 /**
  * On-screen controls for touch: a floating joystick that appears wherever the left side of
- * the screen is touched, and a jump button. Everything else is walking onto things: a
- * treadmill, a wall to climb, a body stand.
+ * the screen is touched, and a jump button. Everything else is walking up to things: a
+ * cart, a shelf, the line.
  *
  * The stick takes fingers only, from the window: on a touchscreen laptop the very first touch
  * steers already, and the mouse still turns the camera anywhere on the screen.
@@ -42,8 +42,8 @@ function release(stick, base, knob) {
  */
 export function TouchControls() {
   const isTouch = useTouch()
-  // Out of the way of a win, an unlock or a rebirth.
-  const hidden = useGame((s) => s.unlocked !== null || s.reborn !== null)
+  // Out of the way of a throw, an egg or a rebirth.
+  const hidden = useGame((s) => s.flight !== null || s.hatched !== null || s.reborn !== null)
   const zoneRef = useRef(null)
   const baseRef = useRef(null)
   const knobRef = useRef(null)

@@ -1,26 +1,46 @@
-import { formatClock, formatFull } from '@shared/format'
+import { levelCap } from '@shared/balance'
+import { formatClock, formatFull, formatNumber } from '@shared/format'
 import { canRebirth, dailyStatus, playtimeStatus } from '@shared/logic'
 import { questsReady } from '@shared/quests'
 
-import { leaveClimb } from '../../game/moments'
-import { actions } from '../../net/actions'
 import { guideOver, useGame } from '../../store/game'
 import Icon from '../Icon'
 import StrokeText from '../StrokeText'
 import useNow from '../useNow'
+import { useTouch } from '../useTouch'
 import { AlertBadge } from './parts'
-import { PLATE, u } from './style'
+import { u } from './style'
 
-/** Your Wins: trophy and number on a see-through plate. */
-function WinsBox() {
-  const wins = useGame((s) => s.profile.wins)
+function Stat({ icon, size, fill, children }) {
   return (
-    <div className="flex items-center" style={{ minWidth: u(272), height: u(104), padding: `0 ${u(26)} 0 ${u(12)}`, gap: u(18), borderRadius: u(16), background: PLATE }}>
-      <Icon name="trophy" size={u(92)} />
+    <span className="flex items-center" style={{ gap: u(12), fontSize: u(size), lineHeight: 1 }}>
+      <Icon name={icon} size={u(size * 1.25)} />
       {/* Remounted on every change, so each new total pops. */}
-      <span key={wins} className="pp-bump" style={{ fontSize: u(62) }}>
-        <StrokeText stroke={u(11)}>{formatFull(wins)}</StrokeText>
+      <span key={children} className="pp-bump">
+        <StrokeText stroke={u(size * 0.2)} fill={fill}>
+          {children}
+        </StrokeText>
       </span>
+    </span>
+  )
+}
+
+/** Rebirths, Power and Cash. What a throw pays is counted once it has been eaten. */
+export function Stats({ className = '', small = false }) {
+  const rebirths = useGame((s) => s.profile.rebirths)
+  const power = useGame((s) => s.profile.power)
+  const cash = useGame((s) => s.profile.cash - (s.flight?.phase === 'fly' || s.flight?.phase === 'show' ? s.flight.cash : 0))
+  return (
+    <div className={`flex flex-col ${className}`} style={{ gap: u(small ? 6 : 12) }}>
+      <div className={small ? 'flex' : 'contents'} style={{ gap: u(22) }}>
+        <Stat icon="rebirth" size={small ? 36 : 44} fill="#ff9dc4">
+          {formatNumber(rebirths)}
+        </Stat>
+        <Stat icon="power" size={small ? 36 : 44} fill="#ffe27a">
+          {formatNumber(power)}
+        </Stat>
+      </div>
+      <Stat icon="cash" size={small ? 54 : 66} fill="#8dff5c">{`$${formatFull(Math.max(0, cash))}`}</Stat>
     </div>
   )
 }
@@ -69,32 +89,45 @@ function QuestTile() {
   return <Tile icon="quest" label="Quests" alert={questsReady(quests)} onClick={() => openPanel('quests')} />
 }
 
-/** Calls a race; red while there's one to join. */
-function RaceTile() {
-  const open = useGame((s) => s.race?.phase === 'join' && !s.race.mine)
-  return <Tile icon="flag" label="Race" alert={open} onClick={actions.race} />
+/** Rebirth, with how far you are towards the next one. */
+function RebirthTile() {
+  const openPanel = useGame((s) => s.openPanel)
+  const ready = useGame((s) => canRebirth(s.profile))
+  const share = useGame((s) => Math.floor((s.profile.level / levelCap(s.profile.rebirths)) * 100))
+  return (
+    <Tile icon="rebirth" label="Rebirth" alert={ready} onClick={() => openPanel('rebirth')}>
+      {!ready && (
+        <span className="absolute" style={{ right: u(-14), top: u(-2), fontSize: u(28), lineHeight: 1 }}>
+          <StrokeText stroke={u(6)} fill="#8dff5c">
+            {share}%
+          </StrokeText>
+        </span>
+      )}
+    </Tile>
+  )
 }
 
-/** The left side: your Wins over the menu. Up the climb the Shop stays, and the way home. */
+/** The left side: the menu; and what you have, where a joystick takes up the corner for it. */
 export function LeftMenu() {
-  const lobby = useGame((s) => s.zone.section < 0)
   const openPanel = useGame((s) => s.openPanel)
-  const rebirthReady = useGame((s) => canRebirth(s.profile))
-  // Nothing in the way of the guide.
+  const pets = useGame((s) => s.profile.stats.hatched > 0)
   const guided = useGame((s) => !guideOver(s))
+  const touch = useTouch()
   return (
-    <div className={`hud-left pointer-events-none absolute flex flex-col ${lobby ? '' : guided ? 'hud-left-climb hud-left-guided' : 'hud-left-climb'}`} style={{ gap: u(22) }}>
-      <WinsBox />
-      {/* One under the other on an upright phone up the climb: beside each other they cover a stage's title. */}
-      <div className={`grid grid-cols-2 ${lobby ? '' : 'portrait:grid-cols-1 portrait:justify-items-start'}`} style={{ gap: `${u(18)} ${u(14)}`, width: u(256) }}>
-        {lobby && <Tile icon="rebirth" label="Rebirth" alert={rebirthReady} onClick={() => openPanel('rebirth')} />}
-        <Tile icon="shop" label="Shop" onClick={() => openPanel('store')} />
-        {lobby && <TimedTiles />}
-        {lobby && !guided && <QuestTile />}
-        {lobby && !guided && <RaceTile />}
-        {!lobby && !guided && <Tile icon="home" label="Lobby" onClick={leaveClimb} />}
+    <>
+      <div className="hud-left pointer-events-none absolute flex flex-col" style={{ gap: u(20) }}>
+        {touch && <Stats small />}
+        <div className="grid grid-cols-2" style={{ gap: `${u(18)} ${u(14)}`, width: u(256) }}>
+          <Tile icon="shop" label="Shop" onClick={() => openPanel('store')} />
+          {/* Nothing in the way of the guide. */}
+          {(!guided || pets) && <Tile icon="pets" label="Pets" onClick={() => openPanel('pets')} />}
+          <RebirthTile />
+          <TimedTiles />
+          {!guided && <QuestTile />}
+        </div>
       </div>
-    </div>
+      {!touch && <Stats className="hud-stats pointer-events-none absolute" />}
+    </>
   )
 }
 

@@ -2,7 +2,7 @@ import { formatDuration, formatNumber } from '@shared/format'
 
 /** Your own value on each board, for offline play, and how each is written. */
 const BOARDS = {
-  wins: { own: (p) => p.stats.totalWins, format: formatNumber },
+  cash: { own: (p) => p.stats.totalCash, format: (v) => `$${formatNumber(v)}` },
   rebirths: { own: (p) => p.rebirths, format: formatNumber },
   playtime: { own: (p) => p.stats.playtime, format: (v) => formatDuration(v * 1000) },
 }

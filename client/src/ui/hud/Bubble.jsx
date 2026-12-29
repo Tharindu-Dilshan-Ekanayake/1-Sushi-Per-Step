@@ -40,11 +40,11 @@ function Ball({ look }) {
 /** Somewhere left of the middle, a different spot for each bubble. */
 const spot = (id) => ({ left: `${26 + ((id * 37) % 22)}%`, top: `${36 + ((id * 23) % 20)}%` })
 
-/** The boost bubble that floats by while you run: pop it (tap, click or E) for faster XP. */
+/** The boost bubble that floats by while you train: pop it (tap, click or E) for more Power. */
 export function Bubble() {
   const bubble = useGame((s) => s.bubble)
-  const running = useGame((s) => s.zone.pad >= 0)
-  const id = running ? bubble?.id : undefined
+  const training = useGame((s) => s.zone.cart >= 0)
+  const id = training ? bubble?.id : undefined
   useEffect(() => {
     if (id === undefined) return undefined
     const onKey = (e) => {
@@ -68,7 +68,7 @@ export function Bubble() {
         style={{ width: `max(${u(168)}, 76px)`, height: `max(${u(168)}, 76px)`, border: `${u(6)} solid rgba(255, 255, 255, 0.85)`, boxShadow: `0 0 0 ${u(5)} rgba(27, 27, 31, 0.75)` }}
       >
         <Ball look={kind.id} />
-        <Icon name="bolt" size={u(62)} style={{ position: 'relative' }} />
+        <Icon name="power" size={u(62)} style={{ position: 'relative' }} />
         <span className="relative" style={{ fontSize: `max(${u(46)}, 18px)`, lineHeight: 1 }}>
           <StrokeText stroke="0.2em">x{kind.mult}</StrokeText>
         </span>
@@ -90,9 +90,9 @@ export function Boost() {
   const kind = BUBBLES.find((b) => b.id === boost.kind)
   return (
     <div key={boost.until} className="hud-boost pp-pop-in pointer-events-none absolute flex items-center" style={{ gap: u(8), fontSize: u(54) }}>
-      <Icon name="bolt" size={u(66)} />
+      <Icon name="power" size={u(66)} />
       <StrokeText stroke={u(11)} gradient="linear-gradient(180deg, #d9ff9a, #6fe04a)">
-        x{kind.mult} XP!
+        x{kind.mult} POWER!
       </StrokeText>
     </div>
   )

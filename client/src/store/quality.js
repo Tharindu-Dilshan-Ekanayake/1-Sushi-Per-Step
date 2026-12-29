@@ -7,9 +7,9 @@ import { create } from 'zustand'
  * LOW is the mobile / weak-PC baseline: no realtime shadows, no particles, no
  * post-processing, short view distance and textures capped at 512px.
  *
- * The centipedes are most of what's on screen in a full room: `ownSegments` and
- * `otherSegments` cap how many body segments of yours and of each other player are
- * drawn. A longer body than that still climbs and trains as its real length.
+ * What's worn on a player can be any mesh from the avatar shop: `itemTriangles` is the most
+ * one hat or hairstyle may have to be drawn at all, and `avatarTriangles` the most a whole
+ * player may: whatever doesn't fit any more isn't worn.
  */
 export const QUALITY_LEVELS = ['LOW', 'MEDIUM', 'HIGH']
 
@@ -17,28 +17,26 @@ export const PRESETS = {
   LOW: {
     dpr: 1,
     antialias: false,
-    /** 'blob' = a soft disc under every segment; 'realtime' = shadow-mapped sun. */
+    /** 'blob' = a soft disc under everybody; 'realtime' = shadow-mapped sun. */
     shadows: 'blob',
     shadowMapSize: 0,
     particles: false,
+    /** Shafts of light round a PERFECT punch (8 at most). */
+    showBeams: 4,
     viewDistance: 190,
     fogNear: 70,
     /** Max side of any generated texture. */
     maxTexture: 512,
-    /** Side of the texture a player's head, hair and hat are baked into. */
-    headTexture: 256,
-    /**
-     * How finely bodies are made (critter/bodies.js): `Detail` for yours and the `Near`
-     * closest others within `NearTo` metres of the camera, `Far` for the rest.
-     */
-    critterDetail: 'LOW',
-    critterFar: 'FAR',
-    critterNear: 4,
-    critterNearTo: 20,
-    ownSegments: 28,
-    otherSegments: 14,
-    /** The black line round every body. */
-    outlines: true,
+    /** Side of the texture a player's body, hair and hat are baked into. */
+    avatarTexture: 256,
+    itemTriangles: 2000,
+    avatarTriangles: 5000,
+    /** Side of the one texture of rice grains. */
+    riceTexture: 256,
+    /** How round a sushi is. */
+    rollSegments: 18,
+    /** Pets of players further than this aren't drawn. */
+    petsDistance: 32,
     /** Other players further than this aren't drawn. */
     remoteDrawDistance: 130,
     remoteNameDistance: 40,
@@ -53,17 +51,16 @@ export const PRESETS = {
     shadows: 'blob',
     shadowMapSize: 0,
     particles: true,
+    showBeams: 6,
     viewDistance: 260,
     fogNear: 110,
     maxTexture: 1024,
-    headTexture: 512,
-    critterDetail: 'MEDIUM',
-    critterFar: 'LOW',
-    critterNear: 4,
-    critterNearTo: 24,
-    ownSegments: 40,
-    otherSegments: 20,
-    outlines: true,
+    avatarTexture: 512,
+    itemTriangles: 4000,
+    avatarTriangles: 9000,
+    riceTexture: 512,
+    rollSegments: 24,
+    petsDistance: 50,
     remoteDrawDistance: 170,
     remoteNameDistance: 55,
     hatDistance: 50,
@@ -75,17 +72,16 @@ export const PRESETS = {
     shadows: 'realtime',
     shadowMapSize: 1024,
     particles: true,
+    showBeams: 8,
     viewDistance: 360,
     fogNear: 150,
     maxTexture: 1024,
-    headTexture: 512,
-    critterDetail: 'HIGH',
-    critterFar: 'LOW',
-    critterNear: 4,
-    critterNearTo: 28,
-    ownSegments: 48,
-    otherSegments: 18,
-    outlines: true,
+    avatarTexture: 512,
+    itemTriangles: 6000,
+    avatarTriangles: 10000,
+    riceTexture: 512,
+    rollSegments: 32,
+    petsDistance: 80,
     remoteDrawDistance: 220,
     remoteNameDistance: 70,
     hatDistance: 70,
@@ -139,7 +135,7 @@ export const useQuality = create((set, get) => ({
   /**
    * Bumped when the level changes, by hand or by itself: the 3D view is rebuilt from
    * scratch, so things set when it's made (antialiasing, texture sizes, how round the
-   * bodies are) take the new level at once.
+   * sushi are) take the new level at once.
    */
   rebuild: 0,
   /** Index into RENDER_SCALES: how far resolution has been dropped to keep FPS up. */

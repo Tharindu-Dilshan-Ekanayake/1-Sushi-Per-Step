@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { POPUP_POOL_SIZE, registerPopupElements } from '../game/fx/popups'
 import { u } from './hud/style'
+import { iconUrl } from './icons'
 
 const SLOTS = Array.from({ length: POPUP_POOL_SIZE }, (_, i) => i)
 
@@ -33,6 +34,7 @@ export function PopupLayer() {
             <span data-popup-text aria-hidden="true" className="pp-text-stroke" style={{ WebkitTextStrokeWidth: '0.22em', WebkitTextStrokeColor: '#1c2a44', color: '#1c2a44' }} />
             <span data-popup-text className="pp-text-fill" />
           </span>
+          <img data-popup-icon src={iconUrl('power')} alt="" className="absolute left-full top-1/2" style={{ display: 'none', width: '0.95em', height: '0.95em', maxWidth: 'none', margin: '-0.48em 0 0 0.1em' }} />
         </div>
       ))}
     </div>

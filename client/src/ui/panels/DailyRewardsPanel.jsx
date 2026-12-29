@@ -1,6 +1,6 @@
 import { DAILY_REWARDS } from '@shared/balance'
-import { formatClock, formatFull } from '@shared/format'
-import { dailyStatus, winsOf } from '@shared/logic'
+import { formatClock, formatNumber } from '@shared/format'
+import { cashOf, dailyStatus } from '@shared/logic'
 
 import { actions } from '../../net/actions'
 import { useGame } from '../../store/game'
@@ -12,8 +12,8 @@ import useNow from '../useNow'
 import Panel from './Panel'
 
 function Day({ index, state }) {
-  const { levels, tag } = DAILY_REWARDS[index]
-  const wins = useGame((s) => winsOf(s.profile, DAILY_REWARDS[index]))
+  const { boost, tag } = DAILY_REWARDS[index]
+  const cash = useGame((s) => cashOf(s.profile, DAILY_REWARDS[index]))
   const last = index === DAILY_REWARDS.length - 1
   const face = state === 'ready' ? COLORS.green : last ? COLORS.orange : COLORS.blue
   return (
@@ -24,16 +24,16 @@ function Day({ index, state }) {
       <span style={{ fontSize: u(32) }}>
         <StrokeText stroke={u(7)}>DAY {index + 1}</StrokeText>
       </span>
-      <Icon name={state === 'claimed' ? 'check' : 'trophy'} size={u(92)} />
+      <Icon name={state === 'claimed' ? 'check' : 'cash'} size={u(92)} />
       <span style={{ fontSize: u(32), lineHeight: 1 }}>
         <StrokeText stroke={u(7)} gradient={GRADIENTS.gold}>
-          +{formatFull(wins)}
+          +${formatNumber(cash)}
         </StrokeText>
       </span>
-      <span className="flex items-center" style={{ fontSize: u(28), gap: u(4) }}>
-        <Icon name="legs" size={u(36)} />
+      <span className="flex items-center" style={{ fontSize: u(21), gap: u(3) }}>
+        {boost && <Icon name={boost} size={u(34)} />}
         <StrokeText stroke={u(6)} fill="#bfe4ff">
-          +{levels} LV
+          {boost ? `x2 ${Math.round(DAILY_REWARDS[index].ms / 60000)}m` : ' '}
         </StrokeText>
       </span>
       {tag && (

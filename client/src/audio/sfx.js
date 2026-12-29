@@ -180,14 +180,14 @@ export function onMutedChange(listener) {
   return () => muteListeners.delete(listener)
 }
 
-// --- Running on a treadmill: a hundred little feet ------------------------------------
+// --- Pushing a cart: your feet ------------------------------------
 
 /** Seconds between patters. */
 const PATTER = 0.26
 let feet = null
 
 /** Starts the patter of your feet under you, scheduled a little ahead on the audio clock. */
-function treadmillStart() {
+function cartStart() {
   if (!ctx || feet || silent() || ctx.state !== 'running') return
   let next = ctx.currentTime + 0.05
   let n = 0
@@ -203,7 +203,7 @@ function treadmillStart() {
   schedule()
 }
 
-function treadmillStop() {
+function cartStop() {
   clearInterval(feet)
   feet = null
 }
@@ -314,7 +314,7 @@ const EMOTE_SOUNDS = {
       tone(900, { at: i * 2.2 + 1.05, duration: 0.7, volume: 0.02 * k, slideTo: 420, attack: 0.15 })
     }
   },
-  /** As its tail goes up (critter/poses.js TOOT_AT, TOOT_EVERY): a long one and a short one. */
+  /** A long one and a short one. */
   toot(k) {
     for (let i = 0; i < 11; i += 1) tone(150 - i * 5 + (i % 2) * 24, { type: 'sawtooth', at: 0.45 + i * 0.045, duration: 0.05, volume: 0.09 * k, slideTo: 90 })
     for (let i = 0; i < 5; i += 1) tone(170 + i * 26, { type: 'sawtooth', at: 1.85 + i * 0.04, duration: 0.045, volume: 0.08 * k, slideTo: 120 + i * 20 })
@@ -325,7 +325,7 @@ export const sfx = {
   click() {
     if (ready('click', 40)) tone(660, { type: 'triangle', duration: 0.05, volume: 0.15 })
   },
-  /** XP from a step: a bright tick, softer for the ones that trickle in while you train. */
+  /** Rice from a push: a bright tick, softer for the ones that trickle in while you train. */
   gain(soft = false) {
     if (ready('gain', 110)) tone(880 + Math.random() * 120, { type: 'triangle', duration: 0.07, volume: soft ? 0.018 : 0.05, slideTo: 1400 })
   },
@@ -333,33 +333,60 @@ export const sfx = {
     if (!ready('levelUp')) return
     ;[523, 659, 784, 1047].forEach((f, i) => tone(f, { type: 'square', at: i * 0.07, duration: 0.14, volume: 0.09 }))
   },
-  /** Losing your grip: a cartoon falling whistle. */
-  fallWhistle(duration = 0.9) {
-    if (!ready('fallWhistle', 300) || duration < 0.3) return
-    tone(1800, { duration, volume: 0.045, slideTo: 420, attack: Math.min(0.3, duration * 0.2) })
+  /** Off your hands and away: a rush of air. */
+  throwIt() {
+    if (!ready('throwIt', 250)) return
+    noise({ duration: 0.45, volume: 0.12, from: 300, to: 1700, q: 0.8 })
+    tone(240, { type: 'triangle', duration: 0.4, volume: 0.08, slideTo: 760 })
   },
-  /** Touched a beam: a crackle and a drop. */
-  zap() {
-    if (!ready('zap', 200)) return
-    noise({ duration: 0.16, volume: 0.12, from: 4200, to: 900, q: 0.8 })
-    tone(720, { type: 'sawtooth', duration: 0.32, volume: 0.07, slideTo: 90 })
+  /** The meter stopped in the green. */
+  perfect() {
+    if (!ready('perfect', 300)) return
+    ;[1047, 1319, 1568, 2093].forEach((f, i) => bell(f, { at: i * 0.06, volume: 0.09, decay: 0.35 }))
   },
-  /** Off to the start of a race: a rising rush of air. */
-  jumpWhoosh() {
-    if (ready('jumpWhoosh', 250)) noise({ duration: 0.25, volume: 0.08, from: 300, to: 1200, q: 0.9 })
+  /** In the film of a PERFECT throw: something fast going by, somebody popping up. */
+  whoosh() {
+    if (!ready('whoosh', 80)) return
+    noise({ duration: 0.3, volume: 0.13, from: 500, to: 2600, q: 0.9 })
   },
-  /** Trophies landing in the Wins counter: little coin pings, one after another. */
+  pop() {
+    if (!ready('pop', 80)) return
+    tone(520, { type: 'triangle', duration: 0.12, volume: 0.12, slideTo: 1250 })
+  },
+  /** Strength gathering, for a second. */
+  charge() {
+    if (!ready('charge', 500)) return
+    tone(180, { type: 'triangle', duration: 1.15, volume: 0.09, slideTo: 1050, attack: 0.5 })
+    tone(271, { type: 'triangle', duration: 1.15, volume: 0.05, slideTo: 1580, attack: 0.5 })
+    noise({ duration: 1.15, volume: 0.07, from: 350, to: 3200, q: 0.8 })
+  },
+  /** And struck. */
+  impact() {
+    if (!ready('impact', 300)) return
+    tone(320, { type: 'triangle', duration: 0.35, volume: 0.24, slideTo: 70, attack: 0.004 })
+    noise({ duration: 0.4, volume: 0.24, from: 2600, to: 260, q: 0.6 })
+    noise({ at: 0.03, duration: 0.7, volume: 0.07, from: 900, to: 300, q: 0.7 })
+  },
+  /** The sushi hits the track, `k` as hard as the first time. */
+  bounce(k = 1) {
+    if (!ready('bounce', 90)) return
+    tone(210, { type: 'triangle', duration: 0.16, volume: 0.05 + 0.1 * k, slideTo: 95 })
+    noise({ duration: 0.12, volume: 0.03 + 0.05 * k, from: 900, to: 300, q: 0.7 })
+  },
+  /** The customers dig in: nom nom nom. */
+  munch() {
+    if (!ready('munch', 150)) return
+    noise({ duration: 0.07, volume: 0.07, from: 700 + Math.random() * 500, to: 380, q: 1.6 })
+    tone(190 + Math.random() * 60, { type: 'triangle', duration: 0.07, volume: 0.05, slideTo: 130 })
+  },
+  /** Coins landing in the Cash counter: little coin pings, one after another. */
   coins(count = 8) {
     if (!ready('coins', 400)) return
     for (let i = 0; i < count; i += 1) bell(1900 + (i % 4) * 230, { at: 0.55 + i * 0.07, volume: 0.04, decay: 0.12 })
   },
-  /** Onto a WIN pad: one clear bell. */
-  trophy() {
-    if (ready('trophy', 90)) bell(1047, { volume: 0.1, decay: 0.5 })
-  },
-  /** Wins paid out: a fanfare, a shimmering chord and a shower of coins. */
-  wins() {
-    if (!ready('wins')) return
+  /** A sushi sold: a fanfare, a shimmering chord and a shower of coins. */
+  cash() {
+    if (!ready('cash')) return
     ;[784, 988, 1175, 1568].forEach((f, i) => tone(f, { type: 'triangle', at: i * 0.07, duration: 0.2, volume: 0.1, echo: true }))
     // G major, held, each voice doubled a hair apart so it shimmers.
     for (const f of [784, 988, 1175]) {
@@ -385,30 +412,17 @@ export const sfx = {
     noise({ duration: 0.5, volume: 0.07, from: 200, to: 1800, q: 0.6 })
     ;[262, 330, 392, 523, 659, 784].forEach((f, i) => tone(f, { type: 'sawtooth', at: 0.1 + i * 0.07, duration: 0.25, volume: 0.06 }))
   },
-  /** Onto a treadmill: a soft rising chime, and your feet start. */
-  treadmillEnter() {
-    if (!ready('treadmillEnter', 400)) return
+  /** Hands on a cart: a soft rising chime, and your feet start. */
+  cartGrab() {
+    if (!ready('cartGrab', 400)) return
     ;[523, 784, 1047].forEach((f, i) => tone(f, { type: 'sine', at: i * 0.05, duration: 0.28, volume: 0.07 }))
-    treadmillStart()
+    cartStart()
   },
-  treadmillStop,
+  cartStop,
   /** A jump: a springy little boing, never quite the same. */
   jump() {
     const up = 0.9 + Math.random() * 0.3
     if (ready('jump', 120)) tone(260 * up, { type: 'triangle', duration: 0.18, volume: 0.1, slideTo: 620 * up })
-  },
-  /** Flat on the floor from high up: a wet slap, a boing, and a squeak like a rubber duck. */
-  splat() {
-    if (!ready('splat', 250)) return
-    tone(150, { duration: 0.16, volume: 0.16, slideTo: 48 })
-    noise({ duration: 0.14, volume: 0.13, from: 1500, to: 240, q: 0.6 })
-    tone(170, { type: 'triangle', at: 0.09, duration: 0.22, volume: 0.1, slideTo: 430 })
-    tone(760, { type: 'square', at: 0.24, duration: 0.09, volume: 0.03, slideTo: 1250 })
-    tone(1150, { type: 'square', at: 0.35, duration: 0.11, volume: 0.03, slideTo: 640 })
-  },
-  /** 3, 2, 1 before a race, and `go`. */
-  count(go = false) {
-    if (ready('count', 200)) tone(go ? 1047 : 523, { type: 'square', duration: go ? 0.4 : 0.14, volume: 0.09, echo: go })
   },
   /** An emote (shared/emotes.js); `far` for someone else's, further off. */
   emote(id, far = false) {
@@ -417,27 +431,6 @@ export const sfx = {
   /** One of your own feet (steps.js). */
   step(loud) {
     if (ready('step', 60)) foot(ctx.currentTime, loud)
-  },
-  /** Onto a wall: the same, a little firmer. */
-  grab() {
-    if (ready('grab', 250)) foot(ctx.currentTime, 1.6)
-  },
-  /** Over the top of a wall: made it! */
-  top() {
-    if (!ready('top', 700)) return
-    ;[784, 1047, 1319].forEach((f, i) => bell(f, { at: i * 0.075, volume: 0.06, decay: i === 2 ? 0.5 : 0.22 }))
-  },
-  /** Grip nearly gone: a worried little tick-tick, quicker the less is `left` (1 to 0). */
-  weak(left) {
-    if (!ready('weak', 260 + 260 * left)) return
-    tone(1175, { type: 'triangle', duration: 0.06, volume: 0.07, slideTo: 1050 })
-    tone(988, { type: 'triangle', at: 0.09, duration: 0.06, volume: 0.06, slideTo: 880 })
-  },
-  /** A gust of wind along the wall, `seconds` long. */
-  gust(seconds) {
-    if (seconds < 0.4 || !ready('gust', 300)) return
-    noise({ duration: seconds, volume: 0.1, from: 320, to: 760, q: 1.6 })
-    noise({ duration: seconds * 0.8, volume: 0.03, from: 900, to: 1500, q: 7 })
   },
   /** Landing from a jump: a soft thump. */
   jumpLand() {

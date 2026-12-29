@@ -31,7 +31,7 @@ export function ReplacedOverlay() {
           </StrokeText>
         </span>
         <span style={{ fontSize: u(28), maxWidth: u(720) }}>
-          <StrokeText stroke={u(6)}>You joined the lobby from another tab or window, so the game moved there.</StrokeText>
+          <StrokeText stroke={u(6)} style={{ whiteSpace: 'normal' }}>You joined the lobby from another tab or window, so the game moved there.</StrokeText>
         </span>
         <ChunkyButton face={COLORS.green} onClick={playHere} radius={20} border={5} style={{ height: u(96), padding: `0 ${u(46)}` }}>
           <span style={{ fontSize: u(46) }}>
