@@ -100,7 +100,9 @@ look finished, not like something is missing. Use the cheap techniques already h
 
 ## Loading and weak networks
 
-- **The loading screen stays until you stand in a room** (`arrived` in the store, `entered` in `App.jsx`).
+- **The loading screen stays until you stand in a room and everybody in it has their own avatar on**
+  (`arrived` in the store, `avatar/useEveryoneDressed.js`, `entered` in `App.jsx`), but at most 7 s for yours and 3.5 s for the
+  others': a slow avatar server never keeps anyone out. Somebody who joins later is seen once they're dressed.
   The networking code is fetched meanwhile.
 - The lobby loads first. The track (`world/Track.jsx`) and every panel stay in their own chunks, and the
   track's zones are built one by one when the browser is idle.
@@ -155,6 +157,8 @@ look finished, not like something is missing. Use the cheap techniques already h
   nothing about it is sent, and what others rolled up still counts as fresh for you: a full room never costs anyone rice.
 - **Sound is made in code, no files** (`client/src/audio/`). Your feet are one calm pit-pat, the same everywhere.
   Whatever is heard often stays well under the music, with nothing low and nothing strictly in time.
+- **Rolling and eating** (`audio/rice.js`): a rustle and a climbing plucked note, an instrument for each rice (`VOICES`: a new rice needs a line there);
+  crunch, "nyom" and a "yum!" together. Notes keep to C D E G A, the key of the music. Worked out once in memory, then two audio nodes a sound.
 - **Emotes** (`shared/emotes.js`, button beside the jump button, keys G and 1-8): a pose in `avatar/poses.js`,
   a sound in `sfx.js`, a face in `icons.js` and a line in a bubble. The server passes on only ids it knows.
 - The server decides everything, how far a throw goes included; the client only sends intents (`net/actions.js`).

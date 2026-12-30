@@ -15,6 +15,8 @@ import { hideNameplatesFrom, NAMEPLATE_POOL_SIZE, placeNameplate } from './namep
 
 /** Remote players are drawn this far in the past, so 10 Hz updates interpolate. */
 const INTERP_DELAY_MS = 110
+/** Somebody new is seen once they're dressed, or after this long as they are (ms). */
+const DRESS_MS = 3500
 /** How long a thrown sushi stays in sight (s). */
 const FLY_SECONDS = 2.4
 
@@ -64,9 +66,9 @@ function writeNameplate(plate, name, at, distance, maxDistance, camera, size, ui
   return plate + 1
 }
 
-/** One player, dressed as they are; plain until that loads, or if it can't. */
+/** One player, dressed as they are; plain if that can't be had. */
 function RemoteAvatar({ player, look, hat }) {
-  useAvatar(player.avatar, { equipped: look?.equipped, proportions: look?.proportions })
+  useAvatar(player.avatar, { equipped: look?.equipped, known: look !== null })
   useHat(player.avatar, hat)
   return <primitive object={player.avatar.root} />
 }
@@ -98,7 +100,8 @@ export function RemotePlayers() {
   useFrame((_state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05)
     const settings = getQuality()
-    const renderTime = performance.now() - INTERP_DELAY_MS
+    const now = performance.now()
+    const renderTime = now - INTERP_DELAY_MS
     const filming = showing()
     let plate = 0
     for (const r of remotePlayers.values()) {
@@ -122,8 +125,9 @@ export function RemotePlayers() {
         setEmote(avatar, r.emote)
         if (r.emote && distance < EARSHOT) sfx.emote(r.emote, true)
       }
+      r.shown ||= avatar.dressed || now - r.since > DRESS_MS
       // (Nobody walks through the film of your throw.)
-      avatar.visible = distance < settings.remoteDrawDistance && !(filming && avatar.z < THROW.maxZ + 14)
+      avatar.visible = r.shown && distance < settings.remoteDrawDistance && !(filming && avatar.z < THROW.maxZ + 14)
       avatar.hat.visible = distance < settings.hatDistance
       animate(avatar, dt)
       if (avatar.thrownRoll) flyOff(avatar, dt)

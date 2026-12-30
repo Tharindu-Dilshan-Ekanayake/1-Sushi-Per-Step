@@ -67,6 +67,8 @@ export function createAvatar({ local = false } = {}) {
     /** Seconds since the throw. */
     thrown: 9,
     visible: true,
+    /** Their own look is on, or can't be had (useAvatar.js). */
+    dressed: false,
     /** The sushi: as big as `rice` says, eased; turned by `spin`. */
     roll: { rice: 0, using: 'white', r: 0, spin: 0, x: 0, y: 0, z: 0, hidden: false },
     /** Where their sushi last rolled the rice up (RiceField.jsx). */
@@ -85,6 +87,10 @@ export function setEmote(avatar, id) {
   if (!id) return
   avatar.lastEmote = id
   avatar.emoteAge = 0
+}
+
+export function setDressed(avatar, dressed) {
+  avatar.dressed = dressed
 }
 
 export function putOn(avatar, mesh) {

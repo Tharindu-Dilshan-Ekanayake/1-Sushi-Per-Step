@@ -48,7 +48,7 @@ export function handleServerEvent(type, payload) {
       const { gain, rice, xp, level, from } = payload
       game.patchProfile({ rice, xp, level })
       queueStepFx({ text: `+${formatNumber(gain)}` })
-      sfx.gain(true)
+      sfx.roll(runtime.avatar.roll.using, runtime.avatar.roll.r)
       if (level > from) leveledUp(from, level)
       break
     }
@@ -57,7 +57,7 @@ export function handleServerEvent(type, payload) {
       const { gain, power, xp, level, from, bubble } = payload
       game.patchProfile({ power, xp, level })
       queueStepFx({ text: `+${formatNumber(gain)}`, power: true, bubble: bubble && game.boost?.kind })
-      sfx.gain(true)
+      sfx.gain()
       if (level > from) leveledUp(from, level)
       break
     }

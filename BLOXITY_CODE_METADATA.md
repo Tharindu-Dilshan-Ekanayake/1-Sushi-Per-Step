@@ -11,8 +11,8 @@ customers and pays Cash by how far it flew. Cash buys better rice, pets, upgrade
 gives Power for longer throws; a rebirth trades level and Power for three times the Power, forever.
 
 Rooms hold 10 players (`MAX_CLIENTS` in `server/src/rooms/GameRoom.js`, `ROOM_SIZE` in
-`.github/workflows/deploy.yml`, sent as `roomSize`: keep them the same). How many rooms a pod takes is Boxity's
-to decide; no seat cap is sent.
+`.github/workflows/deploy.yml`, sent as `seatCap`: keep them the same). So a pod
+takes one full room, and the matchmaker starts another pod for the next players.
 
 ## Screens
 

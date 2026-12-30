@@ -217,41 +217,28 @@ async function customCharacter(equipped, local) {
   return scene ? { info, scene } : null
 }
 
+/** The standard body's skin, with the face, shirt and trousers drawn on. */
+async function loadSkin(equipped) {
+  const composite = skinCompositeUrl(equipped)
+  return (composite && (await loadTexture(composite))) || loadTexture(assetUrls.skinTexture(skinIdOrDefault(equipped?.skinId)))
+}
+
 /**
  * Loads and bakes the avatar wearing `equipped`. Resolves to `{ mesh, crown }` (standing on
  * its feet, facing +Z; `crown` is how high the top of the head is), or null if it can't be
  * had - then the plain one stays.
  *
- * @param {{ equipped?: object, proportions?: object, local?: boolean, atlas?: number,
+ * @param {{ equipped?: object, local?: boolean, atlas?: number,
  *           itemTriangles?: number, avatarTriangles?: number, limbs: object[] }} options `itemTriangles`: a worn item with
  *   more isn't worn: one hat mustn't outweigh the lobby. `avatarTriangles`: the same for
  *   everything on a player together, the hat and hair first.
  */
 export async function loadAvatar({ equipped, local = false, atlas = 512, itemTriangles = 4000, avatarTriangles = 9000, limbs }) {
   const custom = await customCharacter(equipped, local)
-  const base = custom?.scene ?? (await loadPartGLB(baseBodyUrl()))
-  if (!base) return null
-
-  const model = cloneSkeleton(base)
-  const rig = collectRig(model)
-  if (!rig.skeleton) return null
-  if (!custom) {
-    await Promise.all(
-      Object.entries(PART_SLOTS).map(async ([slot, { idKey }]) => {
-        if (isRealId(equipped?.[idKey])) applyPart(rig, slot, await loadPartGLB(assetUrls.part(slot, equipped[idKey])))
-      }),
-    )
-  }
-
-  // Skin (with the face, shirt and trousers drawn on), then whatever is worn over it.
-  let skin
-  if (custom) skin = custom.info?.textureUrl ? await loadTexture(custom.info.textureUrl) : (rig.skinnedMeshes[0]?.material?.map ?? null)
-  else {
-    const composite = skinCompositeUrl(equipped)
-    skin = (composite && (await loadTexture(composite))) || (await loadTexture(assetUrls.skinTexture(skinIdOrDefault(equipped?.skinId))))
-  }
-  if (!skin?.image) return null
-  const worn = await Promise.all(
+  // All asked for at once: on a phone network each round trip counts.
+  const loads = custom ? [] : Object.entries(PART_SLOTS).filter(([, { idKey }]) => isRealId(equipped?.[idKey])).map(([slot, { idKey }]) => [slot, loadPartGLB(assetUrls.part(slot, equipped[idKey]))])
+  const loadingSkin = custom ? null : loadSkin(equipped)
+  const loadingWorn = Promise.all(
     WORN.filter((slot) => isRealId(equipped?.[WORN_SLOTS[slot].idKey])).slice(0, 3).map(async (slot) => {
       const cfg = WORN_SLOTS[slot]
       const id = equipped?.[cfg.idKey]
@@ -259,6 +246,19 @@ export async function loadAvatar({ equipped, local = false, atlas = 512, itemTri
       return object && texture?.image ? { slot, object, texture } : null
     }),
   )
+  const base = custom?.scene ?? (await loadPartGLB(baseBodyUrl()))
+  if (!base) return null
+
+  const model = cloneSkeleton(base)
+  const rig = collectRig(model)
+  if (!rig.skeleton) return null
+  for (const [slot, loading] of loads) applyPart(rig, slot, await loading)
+
+  let skin
+  if (custom) skin = custom.info?.textureUrl ? await loadTexture(custom.info.textureUrl) : (rig.skinnedMeshes[0]?.material?.map ?? null)
+  else skin = await loadingSkin
+  if (!skin?.image) return null
+  const worn = await loadingWorn
 
   model.updateMatrixWorld(true)
   const canvas = createAtlas(atlas)

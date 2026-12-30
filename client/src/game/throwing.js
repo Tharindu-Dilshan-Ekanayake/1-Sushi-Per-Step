@@ -153,10 +153,12 @@ export function stepFlight(dt) {
       }
       break
     }
-    case 'feast':
-      flight.r = flight.full * Math.max(0, 1 - Math.max(0, age - ARRIVED) / (EATEN - ARRIVED))
+    case 'feast': {
+      const left = Math.max(0, 1 - Math.max(0, age - ARRIVED) / (EATEN - ARRIVED))
+      if (flight.r > 0 && left === 0) sfx.yum()
+      flight.r = flight.full * left
       flight.y = flight.r
-      if (flight.r > 0 && age > ARRIVED) sfx.munch()
+      if (left > 0 && age > ARRIVED) sfx.munch(left)
       if (flight.result.rich && flight.cue === 0 && age > RICH_COMES + 0.15) {
         flight.cue = 1
         sfx.perfect()
@@ -169,6 +171,7 @@ export function stepFlight(dt) {
       }
       if (age > (flight.result.rich ? RICH_FEAST : FEAST)) flight.phase = 'back'
       break
+    }
     default:
   }
   return flight.phase !== 'aim'

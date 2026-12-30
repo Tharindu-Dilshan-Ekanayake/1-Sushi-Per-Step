@@ -90,8 +90,7 @@ function AspectFov() {
  * The 3D view. Owns the renderer lifecycle: quality-driven settings, automatic preset
  * drops when FPS falls under budget, and recovery from a lost WebGL context.
  *
- * @param {{ onReady?: () => void }} props called once the avatar is in and a frame
- *   has been drawn
+ * @param {{ onReady?: () => void }} props called once a frame has been drawn
  */
 export function GameScene({ onReady }) {
   const { game } = useBloxity()
@@ -125,9 +124,8 @@ export function GameScene({ onReady }) {
     game.loadingStep('Preparing scene…')
   }, [game])
 
-  // Ready once every shader is compiled and the first real frame is drawn. The
-  // player's own avatar streams in afterwards (a blocky stand-in shows meanwhile), so a
-  // slow avatar CDN never holds the game up.
+  // Ready once every shader is compiled and the first real frame is drawn. The loading screen
+  // stays for the room and everybody's looks (App.jsx).
   useEffect(() => {
     if (!warmedUp || !firstFrame || readySent.current) return
     readySent.current = true

@@ -43,7 +43,7 @@ const LONG_WAIT_MS = 6000
 /**
  * Full-screen loading overlay. Progress is drei's asset loader progress, blended with a
  * time-based creep so a single large download never looks frozen, and it only reaches
- * 100% when you're in: the scene drawn, a room joined and your save there.
+ * 100% when you're in: the scene drawn, a room joined, your save there and everybody dressed.
  *
  * @param {{ built: boolean, done: boolean }} props `built` once the scene is up
  */
@@ -52,7 +52,7 @@ export function LoadingScreen({ built, done }) {
   const [creep, setCreep] = useState(0)
   const [hidden, setHidden] = useState(false)
   const [long, setLong] = useState(false)
-  const wait = useGame((s) => s.net.message)
+  const wait = useGame((s) => (s.arrived ? 'Dressing everyone…' : s.net.message))
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)])
 
   useEffect(() => {

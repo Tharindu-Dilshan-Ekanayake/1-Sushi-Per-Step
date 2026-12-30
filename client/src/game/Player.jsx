@@ -78,10 +78,8 @@ const wayZ = (time) => ((FIELD.minZ + FIELD.maxZ) / 2) + ((FIELD.maxZ - FIELD.mi
  *
  * No physics engine: shared/mover.js walks a circle among boxes, so there are no rigid bodies
  * at all. Reads and writes `runtime`; never touches React state per frame.
- *
- * @param {{ onAvatarReady?: () => void }} props
  */
-export function Player({ onAvatarReady }) {
+export function Player() {
   const keys = useKeyboard()
   const held = useRef(false)
   /** When you last did anything. */
@@ -89,7 +87,7 @@ export function Player({ onAvatarReady }) {
 
   const { avatar: equipped, proportions } = useBloxity()
   const { avatar } = runtime
-  useAvatar(avatar, { equipped, proportions, local: true, onReady: onAvatarReady })
+  useAvatar(avatar, { equipped, local: true })
   const hat = useGame((s) => s.profile.hat)
   useHat(avatar, hat)
   useEffect(() => shareLook(equipped, proportions), [equipped, proportions])

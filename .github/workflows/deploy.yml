@@ -33,8 +33,8 @@ on:
 
 env:
   GAME_ID: 1-sushi-per-step
-  # Players per room: the Colyseus room's maxClients (GameRoom.js MAX_CLIENTS). Legion works
-  # out from it how many rooms and players one pod takes.
+  # Players per room: the Colyseus room's maxClients (GameRoom.js MAX_CLIENTS). Sent as
+  # `seatCap`: a pod this full gets no more players, the matchmaker starts another.
   ROOM_SIZE: 10
 
 concurrency:
@@ -118,7 +118,7 @@ jobs:
           curl -sS --fail-with-body -X POST "$LEGION_API/v1/apps/$GAME_ID/deploy" \
             -H "Authorization: Bearer $DEPLOY_TOKEN" \
             -H 'Content-Type: application/json' \
-            -d "{\"channel\":\"$CHANNEL\",\"image\":\"${{ steps.meta.outputs.image }}\",\"version\":\"$GITHUB_SHA\",\"roomSize\":$ROOM_SIZE}"
+            -d "{\"channel\":\"$CHANNEL\",\"image\":\"${{ steps.meta.outputs.image }}\",\"version\":\"$GITHUB_SHA\",\"seatCap\":$ROOM_SIZE}"
 
       - uses: actions/setup-node@v4
         with:

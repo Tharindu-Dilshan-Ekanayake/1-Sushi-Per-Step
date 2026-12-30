@@ -46,6 +46,9 @@ export function upsertRemotePlayer(sessionId, state) {
       speed: 0,
       anim: 'idle',
       emote: '',
+      /** Here since when, and whether they've been seen yet (RemotePlayers.jsx). */
+      since: performance.now(),
+      shown: false,
       petsKey: '',
       /** Their avatar's outfit, parsed from `look`; `lookKey` is the raw string. */
       look: null,

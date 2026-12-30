@@ -1,4 +1,5 @@
 import { createMusic } from './music'
+import { createRice } from './rice'
 import { createSteps } from './steps'
 
 /**
@@ -27,6 +28,8 @@ let noiseBuffer = null
 let music = null
 /** Plays one footstep (steps.js). */
 let foot = null
+/** Rolling and eating (rice.js). */
+let rice = null
 /** The player's own mute button (persisted). */
 let muted = readMuted()
 /**
@@ -81,6 +84,7 @@ export function prepareAudio() {
   const data = noiseBuffer.getChannelData(0)
   for (let i = 0; i < data.length; i += 1) data[i] = Math.random() * 2 - 1
   foot = createSteps(ctx, master)
+  rice = createRice(ctx, master, echo)
   music = createMusic(ctx, master, noiseBuffer)
   music.setVolume(musicVolume)
 }
@@ -325,9 +329,13 @@ export const sfx = {
   click() {
     if (ready('click', 40)) tone(660, { type: 'triangle', duration: 0.05, volume: 0.15 })
   },
-  /** Rice from a push: a bright tick, softer for the ones that trickle in while you train. */
-  gain(soft = false) {
-    if (ready('gain', 110)) tone(880 + Math.random() * 120, { type: 'triangle', duration: 0.07, volume: soft ? 0.018 : 0.05, slideTo: 1400 })
+  /** A push of your sushi, `r` big, of the rice `using` (rice.js). */
+  roll(using, r) {
+    if (ready('roll', 90)) rice.roll(ctx.currentTime, using, r)
+  },
+  /** Power from a push at the gym: a soft bright tick. */
+  gain() {
+    if (ready('gain', 110)) tone(880 + Math.random() * 120, { type: 'triangle', duration: 0.07, volume: 0.018, slideTo: 1400 })
   },
   levelUp() {
     if (!ready('levelUp')) return
@@ -373,11 +381,13 @@ export const sfx = {
     tone(210, { type: 'triangle', duration: 0.16, volume: 0.05 + 0.1 * k, slideTo: 95 })
     noise({ duration: 0.12, volume: 0.03 + 0.05 * k, from: 900, to: 300, q: 0.7 })
   },
-  /** The customers dig in: nom nom nom. */
-  munch() {
-    if (!ready('munch', 150)) return
-    noise({ duration: 0.07, volume: 0.07, from: 700 + Math.random() * 500, to: 380, q: 1.6 })
-    tone(190 + Math.random() * 60, { type: 'triangle', duration: 0.07, volume: 0.05, slideTo: 130 })
+  /** The customers dig in, for as long as this is called; `left` of the sushi goes from 1 to 0 (rice.js). */
+  munch(left) {
+    if (ready('munch')) rice.eat(ctx.currentTime, left)
+  },
+  /** And it's all gone. */
+  yum() {
+    if (ready('yum', 500)) rice.yum(ctx.currentTime)
   },
   /** Coins landing in the Cash counter: little coin pings, one after another. */
   coins(count = 8) {

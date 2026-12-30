@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
+import { baseBodyUrl } from './bloxity/avatarAssets'
+import { loadPartGLB } from './bloxity/avatarLoader'
 import { useBloxity } from './bloxity/BloxityContext'
 import { playerIdFor } from './bloxity/identity'
 import { startGameTicker } from './game/ticker'
@@ -31,7 +33,11 @@ export function GameController() {
   /** The id the current connection was opened with, to tell a sign-in from a remount. */
   const connectedAs = useRef(null)
 
-  useEffect(prefetchNetwork, [])
+  useEffect(() => {
+    prefetchNetwork()
+    // The body everybody's look is put on: the loading screen waits for that too.
+    loadPartGLB(baseBodyUrl())
+  }, [])
 
   useEffect(() => {
     const id = setTimeout(() => setGraceOver(true), SDK_GRACE_MS)

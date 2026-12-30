@@ -199,6 +199,12 @@ function attachRoom(room, identity, Callbacks, endpoint, gen) {
    */
   let stateSeen = false
 
+  /** You're in once you've been put somewhere (your save came just before it) and know who else is here. */
+  let spawned = false
+  const arrive = () => {
+    if (spawned && stateSeen && gen === generation && !getGame().arrived) getGame().setArrived(true)
+  }
+
   lastRoom = { endpoint, roomId: room.roomId }
   // Tells Boxity which room friends can join us in (invites, presence).
   sdkGame('updateRoom', room.roomId)
@@ -228,8 +234,8 @@ function attachRoom(room, identity, Callbacks, endpoint, gen) {
     switch (type) {
       case 'spawn':
         placePlayer(payload.x, 0, payload.z)
-        // The last thing you need: your save came just before it.
-        getGame().setArrived(true)
+        spawned = true
+        arrive()
         break
       case 'correct':
         placePlayer(payload.x, payload.y, payload.z)
@@ -262,6 +268,7 @@ function attachRoom(room, identity, Callbacks, endpoint, gen) {
   callbacks.listen('isPrivate', syncLobby)
   room.onStateChange(() => {
     stateSeen = true
+    arrive()
   })
 
   sendLook = () => {
