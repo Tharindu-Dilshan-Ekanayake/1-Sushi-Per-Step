@@ -155,10 +155,10 @@ look finished, not like something is missing. Use the cheap techniques already h
 - **Rice grows back in 3 seconds** (`REGROW`), on both sides.
 - **Everybody's sushi leaves a bare track in the rice you see.** It's worked out from where they walk (`RiceField.jsx`),
   nothing about it is sent, and what others rolled up still counts as fresh for you: a full room never costs anyone rice.
-- **Sound is made in code, no files** (`client/src/audio/`). Your feet are one calm pit-pat, the same everywhere.
-  Whatever is heard often stays well under the music, with nothing low and nothing strictly in time.
-- **Rolling and eating** (`audio/rice.js`): a rustle and a climbing plucked note, an instrument for each rice (`VOICES`: a new rice needs a line there);
-  crunch, "nyom" and a "yum!" together. Notes keep to C D E G A, the key of the music. Worked out once in memory, then two audio nodes a sound.
+- **Sound is made in code, no files** (`client/src/audio/`). Your feet are one calm "tup" a step, the same everywhere, and hardly there while you roll.
+  Whatever is heard often stays well under the music, with nothing low. Thuds and ticks never keep time (a drum); notes do, on the music's beat and in its chord (`beat` in `music.js`).
+- **Rolling and eating** (`audio/rice.js`): a soft rain of grains while you go and a tune that joins the music (`TUNE`: change it with the music's `BARS`),
+  an instrument for each rice (`VOICES`: a new rice needs a line there); crunch, "nyom" and a "yum!" together. Worked out once in memory.
 - **Emotes** (`shared/emotes.js`, button beside the jump button, keys G and 1-8): a pose in `avatar/poses.js`,
   a sound in `sfx.js`, a face in `icons.js` and a line in a bubble. The server passes on only ids it knows.
 - The server decides everything, how far a throw goes included; the client only sends intents (`net/actions.js`).

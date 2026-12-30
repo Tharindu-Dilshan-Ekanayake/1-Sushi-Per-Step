@@ -198,7 +198,7 @@ function cartStart() {
   const schedule = () => {
     next = Math.max(next, ctx.currentTime + 0.02)
     while (next < ctx.currentTime + 0.35) {
-      foot(next, n % 2 ? 0.4 : 0.6)
+      foot(next, n % 2 ? 0.45 : 0.6)
       next += PATTER
       n += 1
     }
@@ -331,7 +331,7 @@ export const sfx = {
   },
   /** A push of your sushi, `r` big, of the rice `using` (rice.js). */
   roll(using, r) {
-    if (ready('roll', 90)) rice.roll(ctx.currentTime, using, r)
+    if (ready('roll', 90)) rice.roll(ctx.currentTime, using, r, music.beat(ctx.currentTime))
   },
   /** Power from a push at the gym: a soft bright tick. */
   gain() {
@@ -438,9 +438,9 @@ export const sfx = {
   emote(id, far = false) {
     if (EMOTE_SOUNDS[id] && ready(far ? 'emoteFar' : 'emote', far ? 500 : 150)) EMOTE_SOUNDS[id](far ? 0.4 : 1)
   },
-  /** One of your own feet (steps.js). */
+  /** One of your own feet (steps.js), hardly there while you roll: that's the sound to hear. */
   step(loud) {
-    if (ready('step', 60)) foot(ctx.currentTime, loud)
+    if (ready('step', 60)) foot(ctx.currentTime, rice.rolling(ctx.currentTime) ? loud * 0.4 : loud)
   },
   /** Landing from a jump: a soft thump. */
   jumpLand() {

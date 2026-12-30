@@ -57,6 +57,8 @@ export function createMusic(ctx, destination, noiseBuffer) {
   let nextAt = 0
   let timer = null
   const level = { base: 0.5, volume: 1 }
+  /** The next eighth from now, for `beat`: which of the 64, and when. */
+  const next = { eighth: 0, at: 0 }
 
   function note(midi, t, { type = 'sine', length = 0.3, volume = 0.05, attack = 0.01, cutoff = 0 } = {}) {
     const osc = ctx.createOscillator()
@@ -150,6 +152,13 @@ export function createMusic(ctx, destination, noiseBuffer) {
     out.gain.setTargetAtTime(level.base * level.volume, ctx.currentTime, seconds)
 
   return {
+    /** The next eighth after `now`, and when it is. The same object every time. */
+    beat(now) {
+      const ahead = Math.ceil((now + 0.01 - nextAt) / EIGHTH)
+      next.eighth = (((step + ahead) % 64) + 64) % 64
+      next.at = nextAt + ahead * EIGHTH
+      return next
+    },
     start() {
       if (timer) return
       nextAt = ctx.currentTime + 0.1

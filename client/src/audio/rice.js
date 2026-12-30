@@ -1,57 +1,68 @@
 /**
  * The two sounds the game is about: rolling rice up, and a sushi being eaten.
  *
- * - Rolling: a rustle of grains for each push, and a plucked note on top that climbs as you keep
- *   going. The notes are the five of a koto (C D E G A), so they fit every chord of the music, and each
- *   rice has an instrument of its own.
+ * - Rolling: a soft rain of grains for as long as you go, and a tune on top that falls in with the music:
+ *   on its beat, in the chord it's playing (TUNE). Each rice has an instrument of its own.
  * - Eating: crisp seaweed, little voices going "nyom", and a "yum!" in harmony when it's gone.
  *
  * Both are heard all the time, so they are worked out once, in idle moments after the audio engine is
- * built; playing one back takes two audio nodes. Quiet, nothing low, and never quite in time (see steps.js).
+ * built; playing one back takes two audio nodes. Quiet, and nothing low (see steps.js).
  */
 
 const RATE = 24000
 /** The pitch the instruments are worked out at: C5. A note is one of them played faster or slower. */
 const C5 = 523.25
 
-const RUSTLE = 0.012
-const NOTE = 0.016
+const RAIN = 0.0075
+const NOTE = 0.017
 const CRUNCH = 0.075
 const NYOM = 0.06
 const YUM = 0.055
 
-/** The koto's five notes and on into the next octave, in semitones up from C. */
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19]
-/** Stand still this long (s) and the tune starts over from the bottom. */
-const REST = 1.1
-/** On a long walk the notes fade to this much, over about so many. */
-const FADED = 0.5
-const FADE_NOTES = 24
+/**
+ * What you play as you roll, an eighth at a time over the eight bars of the music (C Am F G, twice), as MIDI
+ * notes, 0 for a rest. A few high ones while the music sings its hook; when that rests, the tune is yours.
+ */
+const TUNE = [
+  [79, 0, 84, 0, 0, 88, 0, 84],
+  [81, 0, 84, 0, 0, 88, 0, 84],
+  [81, 0, 84, 0, 0, 89, 0, 84],
+  [79, 0, 83, 0, 0, 86, 0, 83],
+  [72, 76, 79, 84, 0, 79, 76, 0],
+  [69, 72, 76, 81, 0, 76, 84, 0],
+  [69, 72, 77, 81, 0, 77, 84, 0],
+  [71, 74, 79, 83, 0, 79, 86, 0],
+].flat()
+/** The rain goes on this long after a push (s), then dies down. */
+const HOLD = 0.2
+/** On a long walk the notes fade to this much, over about so many; a rest brings them back. */
+const FADED = 0.6
+const FADE_NOTES = 40
 
-/** Each rice's instrument, how many semitones up it plays (0, 5 and 7 stay in key), and how fine its rustle is. */
+/** Each rice's instrument, how fine its grains sound, and how loud the same note an octave up comes along. */
 const VOICES = {
-  white: ['kalimba', 0, 1],
-  red: ['koto', 0, 1.05],
-  black: ['kalimba', -5, 0.85],
-  mixed: ['koto', 5, 0.95],
-  matcha: ['kalimba', 7, 1.15],
-  sakura: ['koto', 7, 1.2],
-  sesame: ['kalimba', 5, 1.35],
-  ocean: ['drop', 0, 0.9],
-  lava: ['drop', -5, 0.8],
-  crystal: ['bell', 5, 1.4],
-  galaxy: ['bell', 0, 1.1],
-  golden: ['bell', 7, 1.3],
+  white: ['kalimba', 1, 0],
+  red: ['koto', 1.05, 0],
+  black: ['marimba', 0.85, 0],
+  mixed: ['kalimba', 0.95, 0.4],
+  matcha: ['marimba', 1.1, 0.4],
+  sakura: ['koto', 1.15, 0.4],
+  sesame: ['musicbox', 1.25, 0],
+  ocean: ['drop', 0.9, 0],
+  lava: ['drop', 0.8, 0.4],
+  crystal: ['bell', 1.3, 0],
+  galaxy: ['musicbox', 1.05, 0.4],
+  golden: ['bell', 1.2, 0.4],
 }
 
-/** A new sound of `seconds`, filled by `fill(data)`, at full volume and without a click at its end. */
-function render(ctx, seconds, fill) {
+/** A new sound of `seconds`, filled by `fill(data)`, at full volume and without a click at its end; one that `loops` has none. */
+function render(ctx, seconds, fill, loops = false) {
   const buffer = ctx.createBuffer(1, Math.round(seconds * RATE), RATE)
   const data = buffer.getChannelData(0)
   fill(data)
   let peak = 0.0001
   for (let i = 0; i < data.length; i += 1) peak = Math.max(peak, Math.abs(data[i]))
-  for (let i = 0; i < data.length; i += 1) data[i] *= Math.min(1, (data.length - i) / 480) / peak
+  for (let i = 0; i < data.length; i += 1) data[i] *= (loops ? 1 : Math.min(1, (data.length - i) / 480)) / peak
   return buffer
 }
 
@@ -67,11 +78,16 @@ function crack(data, at, level, pitch, fade) {
   }
 }
 
-/** Grains tumbling over each other: many tiny cracks, thickest at the start. */
-const rustle = (data) => {
-  for (let i = 0; i < 34; i += 1) {
-    const at = Math.random() ** 1.6 * 0.085
-    crack(data, at, 0.35 + Math.random() * 0.65, 2200 + Math.random() * 3800, 0.0016 + Math.random() * 0.002)
+/** Grains pouring over each other like in a rain stick, soft and even; its end runs on into its start. */
+const RAIN_SECONDS = 2.2
+const rain = (data) => {
+  const { length } = data
+  for (let k = 0; k < RAIN_SECONDS * 170; k += 1) {
+    const start = Math.floor(Math.random() * length)
+    const w = (2 * Math.PI * (950 + Math.random() ** 2 * 2100)) / RATE
+    const level = 0.25 + Math.random() ** 3 * 0.75
+    const fade = 0.002 + Math.random() * 0.004
+    for (let n = 0; n < fade * 6 * RATE; n += 1) data[(start + n) % length] += Math.sin(n * w) * level * Math.min(1, n / 14) * Math.exp(-n / RATE / fade)
   }
 }
 
@@ -174,14 +190,20 @@ function whenIdle(jobs) {
 }
 
 export function createRice(ctx, destination, echo) {
-  const rustles = []
   const crunches = []
   const instruments = {
     kalimba: { buffer: null, tune: 1, loud: 1 },
+    marimba: { buffer: null, tune: 1, loud: 1.1 },
+    musicbox: { buffer: null, tune: 1, loud: 0.8 },
     koto: { buffer: null, tune: C5 / KOTO_PITCH, loud: 1.45 },
     drop: { buffer: null, tune: 1, loud: 1 },
     bell: { buffer: null, tune: 1, loud: 1 },
   }
+  /** The rain, always running, and how loud it is. */
+  let pouring = null
+  const pour = ctx.createGain()
+  pour.gain.value = 0
+  pour.connect(destination)
   let nyom = null
   let yum = null
   // A few ms each on a slow phone, so never all in one frame. One that isn't there yet isn't heard.
@@ -190,10 +212,16 @@ export function createRice(ctx, destination, echo) {
     instruments[name].buffer = render(ctx, seconds, fill)
   }
   whenIdle([
-    more(rustles, rustle),
-    instrument('kalimba', 0.5, struck([[1, 1, 0.13], [2, 0.12, 0.07], [5.4, 0.16, 0.014]])),
-    more(rustles, rustle),
-    more(rustles, rustle),
+    () => {
+      pouring = ctx.createBufferSource()
+      pouring.buffer = render(ctx, RAIN_SECONDS, rain, true)
+      pouring.loop = true
+      pouring.connect(pour)
+      pouring.start()
+    },
+    instrument('kalimba', 0.7, struck([[1, 1, 0.19], [2, 0.14, 0.09], [5.4, 0.07, 0.012]])),
+    instrument('marimba', 0.5, struck([[1, 1, 0.12], [3.93, 0.16, 0.03]])),
+    instrument('musicbox', 0.7, struck([[1, 0.8, 0.22], [2, 0.5, 0.15], [4.02, 0.2, 0.06]])),
     instrument('koto', 0.5, koto),
     instrument('drop', 0.3, drop),
     instrument('bell', 0.6, struck([[1, 1, 0.17], [2.01, 0.4, 0.11], [3.02, 0.22, 0.06], [4.17, 0.12, 0.03]])),
@@ -220,42 +248,41 @@ export function createRice(ctx, destination, echo) {
     source.start(t)
   }
 
-  /** Where the tune is, when it last sounded and when it may again; and how rested your ears are (0-1). */
-  let place = 0
-  let last = 0
-  let nextNote = 0
+  /** The last eighth played, when you last pushed, and how rested your ears are (0-1). */
+  let played = -1
+  let last = -9
   let fresh = 1
   let turn = 0
   let nextBite = 0
 
   return {
-    /** One push of a sushi `r` big, of the rice `using`. */
-    roll(now, using, r) {
-      const [name, up, fine] = VOICES[using] ?? VOICES.white
-      const t = now + Math.random() * 0.02
-      turn += 1
-      // A big one crushes more rice, and deeper.
+    /** One push of a sushi `r` big, of the rice `using`; `beat` is the music's next eighth (music.js). */
+    roll(now, using, r, beat) {
+      const [name, fine, above] = VOICES[using] ?? VOICES.white
+      // A big one pours more rice, and deeper.
       const big = Math.min(1, r / 3)
-      play(rustles[turn % 3], t, fine * (1.12 - 0.3 * big) * (0.92 + Math.random() * 0.16), RUSTLE * (0.75 + 0.5 * big))
-
-      const rested = now - last
-      if (rested > REST) {
-        place = Math.random() < 0.5 ? 0 : 1
-        fresh = Math.min(1, fresh + rested / 4)
-        nextNote = 0
+      if (pouring) {
+        pouring.playbackRate.setTargetAtTime(fine * (1.1 - 0.25 * big), now, 0.1)
+        pour.gain.cancelScheduledValues(now)
+        pour.gain.setTargetAtTime(RAIN * (0.75 + 0.5 * big), now, 0.06)
+        pour.gain.setTargetAtTime(0, now + HOLD, 0.12)
       }
+      fresh = Math.min(1, fresh + Math.max(0, now - last - 0.5) / 4)
       last = now
-      if (now < nextNote) return
-      nextNote = now + 0.17 + Math.random() * 0.09
+      if (beat.eighth === played) return
+      played = beat.eighth
+      const midi = TUNE[played]
+      if (!midi) return
       const { buffer, tune, loud } = instruments[name]
-      play(buffer, t, tune * 2 ** ((SCALE[place] + up) / 12), NOTE * loud * (FADED + (1 - FADED) * fresh) * (0.8 + Math.random() * 0.2), true)
+      const rate = tune * 2 ** ((midi - 72) / 12)
+      // The one and the three lean a little; the high ones are lighter.
+      const volume = NOTE * loud * (FADED + (1 - FADED) * fresh) * (played % 4 ? 0.8 : 1) * (midi > 83 ? 0.75 : 1)
+      play(buffer, beat.at, rate, volume, true)
+      if (above) play(buffer, beat.at + 0.012, rate * 2, volume * above, true)
       fresh -= fresh / FADE_NOTES
-      // Mostly up, now and then a step back; from the top it falls down again.
-      const luck = Math.random()
-      place += luck < 0.55 ? 1 : luck < 0.75 ? 2 : -1
-      if (place < 0) place = 1
-      else if (place >= SCALE.length) place = 2 + Math.floor(Math.random() * 3)
     },
+    /** Whether you're at it. */
+    rolling: (now) => now - last < 0.35,
 
     /** Call all through the meal: it takes a bite when it's time for one. `left` of the sushi goes from 1 to 0. */
     eat(now, left) {
