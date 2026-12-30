@@ -1,6 +1,6 @@
 /**
- * What a centipede can say without words. The client plays them (game/emotes.js, and how the
- * body moves in critter/poses.js); the server only passes the id on to the rest of the room.
+ * What you can say without words. The client plays them (game/emotes.js, and how the
+ * body moves in avatar/poses.js); the server only passes the id on to the rest of the room.
  *
  * @type {{ id: string, name: string, line: string, seconds: number, still?: boolean }[]}
  *   `line` is said in a bubble over the head; one that is `still` ends as soon as you move.

@@ -8,10 +8,10 @@ const MAX_QUEUED = 12
 const steps = []
 
 /**
- * XP from a step, or anything else to float up beside you.
+ * Rice from a push, or anything else to float up beside you.
  *
- * @param {{ text: string, bubble?: string, big?: boolean }} step `bubble` the boost it
- *   was made under, `big` for news like +2 LEGS!
+ * @param {{ text: string, power?: boolean, bubble?: string, big?: boolean }} step `power` for Power, `bubble` the boost it
+ *   was made under, `big` for news
  */
 export function queueStepFx(step) {
   steps.push(step)

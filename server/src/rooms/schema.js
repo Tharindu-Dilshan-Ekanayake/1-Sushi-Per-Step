@@ -2,7 +2,7 @@ import { schema, t } from '@colyseus/schema'
 
 /**
  * Synced state, kept deliberately small: only what other players need to draw you.
- * Everything private (XP, passes, boosts...) goes to its owner alone as
+ * Everything private (XP, Power, passes, boosts...) goes to its owner alone as
  * 'profile' messages, never through the shared state.
  */
 export const PlayerState = schema(
@@ -13,21 +13,22 @@ export const PlayerState = schema(
     x: t.float32(),
     y: t.float32(),
     z: t.float32(),
-    /** Heading on the surface they're on, and which way that surface faces (shared/mover.js). */
+    /** Which way they face. */
     rotY: t.float32(),
-    surf: t.uint8(),
-    /** 'idle' | 'walk' | 'run' (on a treadmill) | 'jump' | 'climb' */
+    /** 'idle' | 'walk' | 'push' (at the gym) | 'jump' | 'throw' */
     anim: t.string(),
     /** The emote they're doing (shared/emotes.js), '' for none. */
     emote: t.string(),
     /** What their Bloxity avatar wears, as JSON `{ equipped, proportions }` ('' = base). */
     look: t.string(),
-    /** The body worn (balance BODIES), and how many legs it has. */
-    body: t.string(),
-    legs: t.uint16(),
+    /** Grains on the sushi they push (0 = none), and of which rice (balance RICES). */
+    rice: t.float64(),
+    using: t.string(),
+    /** The pets with them (balance PETS), as 'a,b,c'. */
+    pets: t.string(),
     /** The funny hat worn (balance HATS), '' for none. */
     hat: t.string(),
-    wins: t.float64(),
+    cash: t.float64(),
     rebirths: t.uint16(),
     level: t.uint16(),
   },

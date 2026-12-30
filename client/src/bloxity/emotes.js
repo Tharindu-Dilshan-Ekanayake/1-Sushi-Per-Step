@@ -4,8 +4,8 @@ import { playEmote } from '../game/emotes'
 import { apiUrl } from './env'
 
 /**
- * Emotes picked in Boxity's own menu. Boxity sends the id of one of its human emotes; a
- * centipede has no arms or hips for those, so each plays the emote of ours that says the same.
+ * Emotes picked in Boxity's own menu. Boxity sends the id of one of its own emotes; each
+ * plays the emote of ours that says the same.
  * The names come from Boxity's list, fetched once after the game is up. Ids it doesn't know
  * are ignored; with no list at all, any emote is a dance.
  */

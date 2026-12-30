@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useBloxity } from './bloxity/BloxityContext'
 import GameController from './GameController'
 import GameScene from './game/GameScene'
+import { useEveryoneDressed } from './game/avatar/useEveryoneDressed'
 import { runtime } from './game/runtime'
 import { useGame } from './store/game'
 import HUD from './ui/hud/HUD'
@@ -18,10 +19,11 @@ import TouchControls from './ui/TouchControls'
 function App() {
   const { game } = useBloxity()
   const [ready, setReady] = useState(false)
-  /** In the lobby, for good: the scene is up and you're in a room. Losing it later doesn't bring the loading screen back. */
+  /** In the lobby, for good: the scene is up, you're in a room, and everybody there has their own look on. Losing it later doesn't bring the loading screen back. */
   const [entered, setEntered] = useState(false)
   const arrived = useGame((s) => s.arrived)
-  if (ready && arrived && !entered) setEntered(true)
+  const dressed = useEveryoneDressed(ready && arrived)
+  if (dressed && !entered) setEntered(true)
   const handleReady = useCallback(() => {
     setReady(true)
     useGame.getState().setPlayable()
@@ -35,6 +37,10 @@ function App() {
     requestAnimationFrame(() => performance.mark('pp:hud-shown'))
     prefetchPanels()
   }, [ready])
+
+  useEffect(() => {
+    if (ready && arrived) game.loadingStep('Dressing everyone…')
+  }, [ready, arrived, game])
 
   useEffect(() => {
     if (!entered) return

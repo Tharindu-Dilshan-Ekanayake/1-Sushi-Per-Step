@@ -3,6 +3,7 @@ import { Vector3 } from 'three'
 import { emoteById } from '@shared/emotes'
 
 import { bubbleFor, localBubble } from '../../bloxity/chat'
+import { TALL } from '../avatar/avatars'
 import { runtime } from '../runtime'
 
 /**
@@ -17,9 +18,8 @@ import { runtime } from '../runtime'
 
 export const NAMEPLATE_POOL_SIZE = 9
 
-/** Your bubble floats this far above your feet, or your neck once that is known (the head is about 2.2 tall). */
-const LOCAL_BUBBLE_HEIGHT = 2.7
-const OVER_NECK = 1.7
+/** Your bubble floats this far above your feet. */
+const LOCAL_BUBBLE_HEIGHT = TALL + 0.5
 
 const pool = []
 /** Your own bubble: { el, text, shown }. */
@@ -114,15 +114,13 @@ function hideLocal() {
  */
 export function placeLocalBubble(camera, width, height) {
   if (!local.el) return
-  const text = localBubble() || emoteById(runtime.creature.emote)?.line
+  const text = localBubble() || emoteById(runtime.avatar.emote)?.line
   if (!text) {
     hideLocal()
     return
   }
   const p = runtime.player.position
-  const { head } = runtime.creature
-  if (head.visible) _at.setFromMatrixPosition(head.matrix).y += OVER_NECK + runtime.creature.hatTall
-  else _at.set(p.x, p.y + LOCAL_BUBBLE_HEIGHT, p.z)
+  _at.set(p.x, p.y + LOCAL_BUBBLE_HEIGHT + runtime.avatar.hatTall, p.z)
   _at.project(camera)
   if (_at.z > 1 || Math.abs(_at.x) > 1.2 || Math.abs(_at.y) > 1.2) {
     hideLocal()

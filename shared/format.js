@@ -46,9 +46,6 @@ export function formatClock(ms) {
   return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`
 }
 
-/** A place in a race, up to 20TH. */
-export const nth = (n) => `${n}${['ST', 'ND', 'RD'][n - 1] ?? 'TH'}`
-
 /** Short duration: 5m, 1h 30m, 45s. */
 export function formatDuration(ms) {
   const total = Math.max(0, Math.round(ms / 1000))

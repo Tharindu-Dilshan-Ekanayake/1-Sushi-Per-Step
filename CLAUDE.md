@@ -1,9 +1,10 @@
-# +1 Centipede Legs: project rules
+# +1 Sushi Per Step: project rules
 
-A centipede with your Bloxity avatar's head: train for legs, climb twenty stages of walls for
-Wins, unlock bodies, rebirth. Built to match the reference video in `reference/` (local
-only, never committed). React Three Fiber + three.js client (`client/`), Colyseus server
-(`server/`), shared game rules (`shared/`). No physics engine.
+Push a sushi roll over a field of rice: every step makes it bigger. Throw it down the track, customers eat
+it, and it pays Cash by how far it flew. Buy better rice, train Power at the gym, hatch pets, rebirth.
+Built to match the reference video in `reference/` (local only, never committed), with our own name and
+art. React Three Fiber + three.js client (`client/`), Colyseus server (`server/`), shared game rules
+(`shared/`). No physics engine. (The repo was +1 Centipede Legs before; that game is in the git history.)
 
 ## The goal
 
@@ -19,23 +20,22 @@ Target 60 FPS on both, and never a steady drop below 45.
 
 ## Budgets
 
-Limits are for the LOW preset with a **full room of 10 players**, long bodies (60+ legs), in
-the lobby, which is the heaviest place, everyone in a hat. "Now" was measured on 2026-12-29.
+Limits are with a **full room of 10 players** in the lobby, the heaviest place: big sushi, three pets and
+a hat each. "Now" was measured on 2026-12-29, in brackets with the heaviest outfits the game lets anyone wear.
 
-| Metric                               | LOW limit | LOW now                             | MEDIUM / HIGH limit | MEDIUM / HIGH now |
-|--------------------------------------|-----------|-------------------------------------|---------------------|-------------------|
-| Draw calls                           | 80        | 50                                  | 150                 | 54 / 69           |
-| Triangles on screen                  | 100k      | 76.5k                               | 300k                | 165k / **255k**   |
-| Largest texture side                 | 512 px    | 512 px                              | 1024 px             | 1024 px           |
-| Texture memory                       | 64 MB     | 5.2 MB                              | 128 MB              | 20.7 MB           |
-| Download before playable             | 5 MB      | 0.41 MB, SDK and avatars excluded   | 10 MB               | same              |
-| Time to playable (4G, 4x slower CPU) | 5 s       | 2.8 s, SDK and avatars excluded     | -                   | -                 |
+| Metric                               | LOW limit | LOW now                           | MEDIUM / HIGH limit | MEDIUM / HIGH now         |
+|--------------------------------------|-----------|-----------------------------------|---------------------|---------------------------|
+| Draw calls                           | 80        | 38                                | 150                 | 46 / 67                   |
+| Triangles on screen                  | 100k      | 33k (64k)                         | 300k                | 39k (88k) / 66k (164k)    |
+| Largest texture side                 | 512 px    | 512 px                            | 1024 px             | 1024 px                   |
+| Texture memory                       | 64 MB     | 5.6 MB                            | 128 MB              | 22 / 30 MB                |
+| Download before playable             | 5 MB      | 0.43 MB, SDK and avatars excluded | 10 MB               | same                      |
+| Time to playable (4G, 4x slower CPU) | 5 s       | 2.8 s                             | -                   | -                         |
 
-- Triangles are the tight one, on HIGH most of all.
-- Every stage costs about the same as the lobby or less: at most 50 calls and 76k triangles on LOW,
-  69 and 255k on HIGH, with a full room in hats.
-- Bodies are most of the triangles. Only you and the 4 closest others are drawn in full; the
-  rest use the far shapes (`critterNear`, `critterNearTo`, `critterFar` in `quality.js`).
+- A throw down the whole track costs less than the lobby: 21 calls and 27k triangles on LOW.
+- The film of a PERFECT throw, room full: 35 calls and 28k triangles on LOW, 35 / 51 calls and 33k / 57k on MEDIUM / HIGH.
+- **Real players' outfits are the unknown.** `itemTriangles` caps one worn item and `avatarTriangles` a
+  whole player (`quality.js`); what doesn't fit isn't worn. Never take those caps away.
 - On a weak GPU the cost is pixels, not triangles: a cheaper shader or less overdraw helps
   more than a simpler shape.
 - If a feature breaks a limit, simplify or remove the feature. Don't raise the limit.
@@ -46,29 +46,29 @@ the lobby, which is the heaviest place, everyone in a hat. "Now" was measured on
 Build and approve every visual on LOW first, then add extras for MEDIUM and HIGH. LOW must
 look finished, not like something is missing. Use the cheap techniques already here:
 
-- **Surface detail:** the `STYLE` patterns in `client/src/game/materials.js` (studs, checker,
-  lawn, planks...). They are drawn in the shader and use no texture memory. Add a style
-  before adding a texture.
-- **Words in the world:** `client/src/game/text/`. Every sign shares one letter texture and
-  two draw calls (flat and facing the camera). Never a canvas per sign.
-- **Centipedes:** `client/src/game/critter/`. One instanced mesh per kind of body in use, one
-  for all outlines, one for all blob shadows, each for near and for far. A head is baked into
-  one mesh and one texture.
-- **How a body moves:** `critter/chain.js`. Segments follow the path the head took. A jump is
-  never part of that path (segments would pile up on the spot): its height runs down the body
-  as a wave. Falling off a wall brings the whole body down with the head, or back down the way
-  it came up where there's no room to lie (ledges). A body laid out on the floor winds, so it
-  never lies on itself.
-- **Every stage has a theme** (garden, pond, beach... castle): `THEMES` in `world/decor.js`, made of the
-  small things in `world/toys.js`; Stage 7's candy land is `world/candy.js`. All boxes in the stage's own
-  `BlockSet`, 150-670 a stage: no draw call more. On a wall, whatever overlaps goes a `layer` further out.
-  Yellow side walls look muddy in the shade: go for peach or orange.
-- **What moves on the walls:** `world/Movers.jsx`. Every sliding or blinking panel, platform,
-  beam and gust in sight is one instanced mesh; a frame changes only numbers in its matrices.
-- **Colour and mood:** palettes in `sceneStyle.js` and `world/looks.js`, plus fog and sky.
+- **Studs are round, everywhere.** In the world `toyStud` in `client/src/game/materials.js` draws them in the
+  shader (no texture, no triangles); in the HUD it's the `--studs` picture in `index.css`. Never square ones.
+- **Surface detail:** the `STYLE` patterns in `materials.js`. Add a style before adding a texture.
+- **Rice** (`game/rice/`): one small texture of grains, tinted by each rice's three colours (`RICES` in
+  `balance.js`), used by the field, every sushi and the bowls in the shop. `Rolls.jsx` draws every sushi there
+  is in one draw call. `RiceField.jsx` is one plane; the tracks rolled bare are a small mask that heals.
+- **A push at the gym** (`push` in `poses.js`, `Gym.jsx`): one step for each Power tick (`TRAIN_INTERVAL`). `avatar.shove` moves
+  the body, the cart and its wheels together.
+- **Players** (`game/avatar/`): the Bloxity avatar baked into one mesh and one texture. The arms and legs turn
+  in the vertex shader (`avatarMaterial.js`, `poses.js`): no skeleton while playing.
+- **Pets and blob shadows** (`game/actors/Actors.jsx`): two draw calls for all of them. **Customers** and their crumbs
+  (`customers.js`): two more, only during a feast. A push at the gym: one for all the rings, and a mesh per open cart.
+- **The world:** `world/lobby.js` and `world/Track.jsx` (ten zones, each made of its own food), built from
+  `world/shapes.js`. All boxes in one `BlockSet`, round things in one `PropBuilder`.
+- **The films of a PERFECT throw** (`game/cutscenes.js`, `fx/ShowFX.jsx`, `ui/hud/Show.jsx`): the clone kick and the punch, in turn, 3.4 s,
+  a tap or Space skips to the hit. Everything in one follows from `flight.age` alone, and only what's drawn moves: never the mover, the
+  distance or the Cash. A new one is an entry in `SHOWS`. The gate's posts and the track's walls get in the camera's way: look at it with
+  the biggest sushi, at both ends of the line and upright on a phone.
+- **Words in the world:** `client/src/game/text/`. Every sign shares one letter texture and two draw calls. Never a
+  canvas per sign. `fade` is how far off a floating one goes; 0 = never.
+- **Colour and mood:** the palette in `sceneStyle.js`, plus fog and sky.
 - **Shadows:** blob shadows. Realtime shadows are HIGH only.
-- No bloom or other post-processing on LOW. Keep see-through areas small: large overlapping
-  ones are what weak GPUs handle worst.
+- No bloom or other post-processing on LOW. Keep see-through areas small.
 
 ## Rendering rules
 
@@ -78,22 +78,15 @@ look finished, not like something is missing. Use the cheap techniques already h
   field to all three presets instead of checking for a device inside a component.
 - **No separate meshes for repeated objects.** Static boxes go in a `BlockSet`, other static
   shapes in a `PropBuilder` (`blocks.js`), moving copies in one `InstancedMesh`.
-- **No two surfaces in one plane, or they flicker.** Flat decoration stands at least `PROUD`
-  (0.04, `world/stages.js`) off what it's on, boxes never share a face, and coloured floors
-  are cut to fit each other with `pave()` (`world/paving.js`) instead of being stacked.
-- **Nothing between the camera and the player.** Stage titles lie on the wall, or hang 8 m in front of
-  it where panels slide or blink under them (`titleAt` in `world.js`); either way they vanish while you
-  climb. Hint boards stand by the side wall, and no arrow goes behind a title.
-- **A wall starts where you come from:** its first white part is in the middle, with an arrow over it.
-  Rows that touch must share a column, or nobody gets up.
-- **A stage is 32 m wide** (`HALF_W` in `world.js`). Props by the side walls are placed from `W`, so they follow it;
-  the WIN pads (`PAD.x`), podium, strip, platforms, slides and windows have their own numbers: scale them along.
-  The pads stay near the middle, or a phone held upright doesn't show them.
-- **Draw order:** centipedes first, then the world, the ground, and the sky last, so nothing
-  hidden is shaded.
+- **No two surfaces in one plane, or they flicker.** Flat decoration stands at least `PROUD` (0.04) off what
+  it's on, boxes never share a face, and coloured floors are cut to fit each other with `pave()`
+  (`world/paving.js`) instead of being stacked.
+- **Nothing between the camera and the player:** no lamp or tree near the gym's handles, the shelves or the spawn.
+- **Draw order:** players first, then the world, the ground, and the sky last, so nothing hidden is shaded.
 - **Share materials** through `sharedMaterials()`. A new shader must be compiled before it is
   first drawn (`ShaderWarmup.jsx`, or `compileAsync` then `linkPrograms`), or it causes a
-  visible freeze on weak GPUs.
+  visible freeze on weak GPUs. Production builds don't report shader errors: a thing that's just missing
+  usually has one (`cast` and the like are reserved words in GLSL). `npm run dev` does report them.
 - **Nothing allocated per frame.** No `new Vector3/Color/Matrix4...`, `.clone()`, `.map()`,
   `.filter()` or object spread inside `useFrame`. Use module-level scratch objects (`_m`,
   `_q`, `_p`, as the existing files do).
@@ -107,10 +100,12 @@ look finished, not like something is missing. Use the cheap techniques already h
 
 ## Loading and weak networks
 
-- **The loading screen stays until you stand in a room** (`arrived` in the store, `entered` in `App.jsx`): nobody
-  sees "Connecting…" in the lobby. The networking code is fetched meanwhile.
-- The lobby loads first. The climb (`world/Climb.jsx`) and every panel stay in their own
-  chunks; the networking code loads next to the game, not in front of it.
+- **The loading screen stays until you stand in a room and everybody in it has their own avatar on**
+  (`arrived` in the store, `avatar/useEveryoneDressed.js`, `entered` in `App.jsx`), but at most 7 s for yours and 3.5 s for the
+  others': a slow avatar server never keeps anyone out. Somebody who joins later is seen once they're dressed.
+  The networking code is fetched meanwhile.
+- The lobby loads first. The track (`world/Track.jsx`) and every panel stay in their own chunks, and the
+  track's zones are built one by one when the browser is idle.
 - Work not needed for the first frame waits until the game is playable, then runs in
   `requestIdleCallback`.
 - **Every `lazy()` component and every remote asset needs an `ErrorBoundary` or a fallback.**
@@ -125,89 +120,71 @@ look finished, not like something is missing. Use the cheap techniques already h
 - Every feature works by touch and by keyboard/mouse from the first version.
 - **Touchscreen laptops use fingers, mouse and keys in one game.** `useTouch` goes by the last one used.
   The joystick takes fingers only (`TouchControls.jsx`); the mouse turns the camera anywhere.
-- Check the HUD at 844x390 and **724x319** (phone landscape, without and with the browser's bars), 390x844 (phone portrait) and 1366x768 (small
-  laptop): no overlaps, no cut-off text.
+- **What you have** (rebirths, Power, Cash) is at the bottom left; with a joystick there, over the menu instead.
+- Check the HUD at 844x390 and **724x319** (phone landscape, without and with the browser's bars), 390x844
+  (phone portrait) and 1366x768 (small laptop): no overlaps, no cut-off text.
 - Animate only `transform` and `opacity`. No `backdrop-filter`, and no animated `filter`,
   `box-shadow` or layout properties.
 - **No gradients on boxes, no conic gradients, no masks.** The browser builds a GPU shader
   the first time each kind shows up, and the game freezes for 200-500 ms meanwhile. Use
   `brick(COLORS.x)` from `ui/hud/style.js`, and flat SVG shapes for light. Cards slide in;
   they never scale in. Gradient lettering (`StrokeText`) is fine.
-- Values that change every frame are written through refs, not React state.
+- Values that change every frame are written through refs, not React state (`ui/hud/Throw.jsx`).
 
 ## Game rules and network
 
 - `shared/` runs on both sides: `balance.js` (every number), `logic.js`, `session.js` (one
-  player's game), `world.js` (every wall, as boxes), `bands.js` (stages 11-20, wall by wall),
-  `hazards.js` (what moves, blinks, burns or blows, and when), `mover.js` (walking and climbing),
-  `quests.js` (daily quests), `emotes.js` (the emotes), `race.js` (the room's race).
-- **Everything that moves goes by one clock:** `runtime.time`, set from the server's `now`. Work
-  positions out from the time, never step them, and keep every `period` a divisor of 3600.
-- **Everything is sold for Wins.** No coins, no Bloxity Gems. Prices are in `balance.js`
-  (`PRODUCTS`, bodies); levels cost `priceOf(sku, level)`. The client sends `buy({ sku })`.
-- **The guide runs once:** train, climb, take the Wins, buy a body, over. No "skip" buttons or
-  offers, and taking Wins sends you straight home.
-- **Every climb starts at Stage 1.** There is no stage door or checkpoint: don't bring one back. The
-  glowing floor sends you back to the start of that stage. Steps on higher stages pay more XP
-  (`climbXp`), so the way up is worth something too.
-- **Zigzags steer themselves:** hold up, and under glass the centipede goes to where the next white part
-  begins (`wayAcross` in `mover.js`). Only for white that stays put: sliding and blinking parts are up
-  to the player. Pushing sideways overrides it.
-- **The race** (`shared/race.js`, key R): the whole room from the foot of Stage 1 to the top of Stage 4-10.
-  Everyone is as fast and has the same Grip, whatever their level, and pads pay nothing meanwhile.
-  Alone, you race a clock (`PACE`). The server decides the places; the bonus is in climbs of the stage
-  (`RACE_CLIMBS`). Never while the guide is on.
-- **Hats** (`HATS` in `balance.js`, models in `critter/hats.js`): for fun only, they never make anyone
-  better. One draw call each, hidden past `hatDistance`.
-- **Reasons to come back** scale with your best stage: three daily quests and a bonus, daily
-  rewards and gifts pay in climbs of it (`winsOf`), and time away pays XP for up to 8 hours (`AWAY`).
-- **Falling is funny, never a scolding:** the hint while you fall, then SPLAT! and a joke (`game/funny.js`),
-  legs that flail and a body that wobbles (`squash` in `creatures.js`). It's all in the matrices: no new
-  draw calls. Never two texts over each other.
-- **Sound is made in code, no files** (`client/src/audio/`). Your feet (`game/footsteps.js`, yours only) are one calm
-  pit-pat, the same on every floor and wall: a sound per floor, notes, thuds and a "shh" were all annoying, so don't bring
-  them back. Whatever is heard often stays well under the music, with nothing low and nothing strictly in time (that's
-  a drum). A limiter keeps big moments from cracking.
-- **Emotes** (`shared/emotes.js`, button beside the jump button, keys G and 1-8): a pose in `critter/poses.js`
-  (matrices only: no new draw calls), a sound in `sfx.js`, a face in `icons.js` and a line in a bubble. The
-  id goes along with the position (`e`), and the server passes on only ids it knows. They work while
-  running, walking and hanging on a wall; climbing on, falling or a new one ends them.
-- **The glass holds you back, on touch and on the keyboard** (`can.assist` in `mover.js`). Without it
-  keyboard players could not do Stages 14 and 18-20 at all. A jump counts a moment after an edge and
-  a moment before landing (`JUMP_GRACE`).
-- The server decides everything; the client only sends intents (`net/actions.js`). The server
-  checks each position against speed and Grip (`guardClimb`).
+  player's game), `world.js` (where everything is), `field.js` (the rice you walk over), `mover.js` (walking), `quests.js` (daily quests),
+  `emotes.js`, `knobs.js`.
+- **The loop:** roll rice (`+add` a push, every `PUSH_METRES`), step over the line, stop the meter in the green
+  (`game/throwing.js`; the sushi goes up over your head with the meter), get grains x the zone's multiplier in Cash. Power decides the distance.
+- **The rich man** (`RICH`, drawn in `customers.js`): one throw in ten he comes to the feast and it pays 1.5 times as much. The server
+  draws the lot, never for the guide's throw, and what he adds goes through `earned()` with the rest.
+- **Power and level** come from the gym's treadmills (`CARTS`, drawn by `world/Gym.jsx`); better ones open with rebirths, and one
+  that's still locked is a black shape. They're ramps, the only floor that isn't at 0: ask `groundAt` in `world.js`.
+  Any way but forward lets go of a cart. **Everybody in the room fits at one cart**
+  (`PLACES`, `LANE`): three at its one handle and two rows behind who help, in time with each other. You get the front-most free
+  place, and move up when one in front of you frees up. Never limit how many may train. A rebirth takes level and Power
+  and gives three times the Power per push, forever. Cash, rice and pets stay.
+- **Everything is sold for Cash.** No Bloxity Gems. Prices are in `balance.js` (`PRODUCTS`, `RICES`, `EGGS`).
+- **The guide runs once and is short** (`TUTORIAL`): roll, throw, buy, train, about half a minute in all. It's one line above
+  RICE (`Hint` in `ui/hud/LevelBar.jsx`), never a card. Rebirth isn't in it. No "skip" buttons or offers in it.
+- **Hats** (`HATS`, models in `avatar/hats.js`): for fun only, they never make anyone better.
+- **Reasons to come back** scale with your best throw: three daily quests and a bonus, daily rewards and gifts
+  pay in throws (`cashOf`), and time away pays Power for up to 8 hours (`AWAY`).
+- **Rice grows back in 3 seconds** (`REGROW`), on both sides.
+- **Everybody's sushi leaves a bare track in the rice you see.** It's worked out from where they walk (`RiceField.jsx`),
+  nothing about it is sent, and what others rolled up still counts as fresh for you: a full room never costs anyone rice.
+- **Sound is made in code, no files** (`client/src/audio/`). Your feet are one calm "tup" a step, the same everywhere, and hardly there while you roll.
+  Whatever is heard often stays well under the music, with nothing low. Thuds and ticks never keep time (a drum); notes do, on the music's beat and in its chord (`beat` in `music.js`).
+- **Rolling and eating** (`audio/rice.js`): a soft rain of grains while you go and a tune that joins the music (`TUNE`: change it with the music's `BARS`),
+  an instrument for each rice (`VOICES`: a new rice needs a line there); crunch, "nyom" and a "yum!" together. Worked out once in memory.
+- **Emotes** (`shared/emotes.js`, button beside the jump button, keys G and 1-8): a pose in `avatar/poses.js`,
+  a sound in `sfx.js`, a face in `icons.js` and a line in a bubble. The server passes on only ids it knows.
+- The server decides everything, how far a throw goes included; the client only sends intents (`net/actions.js`).
+  The server checks each position against walking speed, and works out rice from the way walked.
 - 10 players a room: `MAX_CLIENTS` in `GameRoom.js` and `ROOM_SIZE` in `deploy.yml`.
-- **Boxity events** change the game through the knobs in `shared/knobs.js`, and nothing else does. Every
-  Win or XP earned in play goes through `earned()`; things bought never do. Keys are permanent, every value
+- **Boxity events** change the game through the knobs in `shared/knobs.js`, and nothing else does. All
+  Cash, rice or Power earned in play goes through `earned()`; things bought never do. Keys are permanent, every value
   in a range must work, and Boxity draws all event news: build none here.
 - **Boxity may draw banners around popups**: a popup leaves room at both sides and the bottom (`.pp-panel-room` in
   `index.css`), and new popups go through `Panel.jsx`. The game draws no ads of its own.
-  The only ads are the shop's two rewarded videos: x2 XP and x2 Wins.
+  The only ads are the shop's two rewarded videos.
 - A token Boxity refuses makes a guest, never the account the client names (`bloxityApi.js`).
 - Position updates stay at 10 Hz with interpolation. Never send from `useFrame`.
-- After changing `balance.js`, run `node scripts/balance-sim.mjs` to see the pacing. Aim: Stage 10
-  after 1.5 to 2 hours, Stage 20 after about 12.
-- **It gets harder step by step.** After changing a stage's walls or `cost` (or `mover.js`), run
-  `node scripts/difficulty-sim.mjs`, and again with `1 20 24 1 keys`: someone ordinary plays every stage
-  at its recommended level, and it counts their falls per climb. Keep it rising: 0 on Stages 1-6, under
-  1 up to Stage 12, about 1 on 13-14, 2 on 15, 1-1.5 on 16, under 1 on 17 (made easy on purpose), 2.7 on 18, 3-5 on 19-20, and nobody stuck. (Under 24 tries
-  the numbers jump about; use 40 to compare two stages.) It is
-  a model of a player, not real ones. (Stage 17's `blink` periods are touchy: 6.25 and 7.5 make it much harder than 7.2; `stay` is how long they're there.)
-  Also: change `PERSON` in `server/test/climber.js` once real numbers exist.
-- **How a stage gets harder:** one new thing at a time, gentle on the first wall and harder on the next,
-  then mixed with older ones (from Stage 16 on). More to watch out for, not less Grip: a straight climb
-  of stages 2-10 at their recommended level should leave 20-30% of it.
+- After changing `balance.js`, run `node scripts/balance-sim.mjs` to see the pacing. Aim: the first rebirth after
+  about 3 minutes, Golden Rice (the last) after about 10 hours.
 
 ## Before calling a change done
 
 1. In `client/`: `npm run lint` and `npm run build`. Report chunk sizes that grew.
    In `server/`, if `shared/` or `server/` changed: `npm test`.
-2. `npm run preview`, then open `/?debug&offline`. Set the level with
+2. Look at it once in `npm run dev` too: React makes everything twice there, and a mesh kept in a module variable may be the
+   one that is not on screen (set such variables in an effect, never in `useMemo`). Then `npm run preview`, and open `/?debug&offline`. Set the level with
    `__pp.useQuality.getState().setLevel('LOW')` and read `__ppPerf`: `maxCalls`,
-   `maxTriangles`, `fps`, `textures`. The offline save is `cl.save.v1` in localStorage.
-3. Measure the lobby and a stage with a full room: `__pp.upsertRemotePlayer(id, state)` adds
-   pretend players, nine of them.
+   `maxTriangles`, `fps`, `textures`. The offline save is `sushi.save.v1` in localStorage.
+3. Measure the lobby and a throw with a full room: `__pp.upsertRemotePlayer(id, state)` adds
+   pretend players, nine of them. (One tab at a time: a hidden tab doesn't draw.)
 4. In Chrome DevTools, repeat with CPU 4x slowdown and Fast 4G for load time and stutter. Use
    a fresh browser profile: shaders are cached, so a freeze shows only the first time.
 5. Look at it on LOW, with a screenshot.
@@ -219,4 +196,4 @@ look finished, not like something is missing. Use the cheap techniques already h
 Remove each line once it is fixed.
 
 - No low-end phone or PC has been tried yet; every number above comes from a fast laptop.
-- `docs/` and `scripts/gen-stages.py` are from older games built on this template.
+- `docs/` and `promo/` are still about the centipede game.

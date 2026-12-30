@@ -6,19 +6,14 @@ import { formatClock } from '@shared/format'
 import { isRewardedAvailable, watchRewardedAd } from '../../bloxity/services'
 import { actions } from '../../net/actions'
 import { useGame } from '../../store/game'
-import { BuyButton, ChunkyButton, Price, Wins } from '../hud/parts'
+import { BuyButton, Cash, ChunkyButton, Price } from '../hud/parts'
 import { COLORS, GRADIENTS, u } from '../hud/style'
 import Icon from '../Icon'
 import StrokeText from '../StrokeText'
 import useNow from '../useNow'
 import Panel from './Panel'
 
-const SECTIONS = [
-  { title: 'Boosts', skus: ['train_x2', 'wins_x2', 'auto_bubbles', 'starter_pack'] },
-  { title: 'Levels', skus: ['level_1', 'level_4', 'level_20'] },
-  { title: 'Treadmills', skus: ['pad_x10', 'pad_x25', 'pad_x50', 'pad_x100'] },
-  { title: 'Bodies', skus: ['body_hornet', 'body_leviathan', 'body_voidling'] },
-]
+const UPGRADES = Object.keys(PRODUCTS).filter((sku) => PRODUCTS[sku].grant.pass)
 
 function Card({ sku, owned }) {
   const { name, blurb, icon } = PRODUCTS[sku]
@@ -106,17 +101,15 @@ function AdCard({ placement }) {
   )
 }
 
-/** Everything there is to buy, by kind, and the Wins you have to spend. */
+/** Everything there is to buy, by kind, and the Cash you have to spend. */
 export function StorePanel() {
   const passes = useGame((s) => s.profile.passes)
-  const bodies = useGame((s) => s.profile.bodies)
-  const wins = useGame((s) => s.profile.wins)
-  const owned = ({ pass, body }) => Boolean((pass && passes[pass]) || (body && bodies.includes(body)))
+  const cash = useGame((s) => s.profile.cash)
   return (
     <Panel title="Shop" icon="shop" width={1100} tint="46 40 92">
       {/* Clear of the cross in the corner, which is 38 px or more on a phone. */}
       <div className="flex justify-end" style={{ marginTop: u(-20), paddingRight: `max(${u(50)}, 30px)` }}>
-        <Wins amount={wins} size={40} />
+        <Cash amount={cash} size={40} />
       </div>
       {isRewardedAvailable() && (
         <div className="shop-grid grid" style={{ gap: u(14), marginBottom: u(12) }}>
@@ -126,6 +119,14 @@ export function StorePanel() {
         </div>
       )}
       <section style={{ marginBottom: u(20) }}>
+        <Heading>Upgrades</Heading>
+        <div className="shop-grid grid" style={{ gap: u(14) }}>
+          {UPGRADES.map((sku) => (
+            <Card key={sku} sku={sku} owned={Boolean(passes[PRODUCTS[sku].grant.pass])} />
+          ))}
+        </div>
+      </section>
+      <section style={{ marginBottom: u(20) }}>
         <Heading>Funny Hats</Heading>
         <div className="hat-grid grid" style={{ gap: u(14) }}>
           {HATS.map((hat) => (
@@ -133,16 +134,6 @@ export function StorePanel() {
           ))}
         </div>
       </section>
-      {SECTIONS.map(({ title, skus }) => (
-        <section key={title} style={{ marginBottom: u(20) }}>
-          <Heading>{title}</Heading>
-          <div className="shop-grid grid" style={{ gap: u(14) }}>
-            {skus.map((sku) => (
-              <Card key={sku} sku={sku} owned={owned(PRODUCTS[sku].grant)} />
-            ))}
-          </div>
-        </section>
-      ))}
     </Panel>
   )
 }

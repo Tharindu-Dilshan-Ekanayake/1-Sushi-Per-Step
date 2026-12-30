@@ -8,15 +8,17 @@ import { useBloxity } from '../bloxity/BloxityContext'
 import { useBloxityStore } from '../bloxity/store'
 import { RENDER_SCALES, useQuality } from '../store/quality'
 import ErrorBoundary from '../ui/ErrorBoundary'
-import Critters from './critter/Critters'
-import Showcase from './critter/Showcase'
+import Actors from './actors/Actors'
 import FollowCamera from './FollowCamera'
 import GainFX from './fx/GainFX'
 import Particles from './fx/Particles'
+import ShowFX from './fx/ShowFX'
 import Lighting from './Lighting'
 import PerfProbe from './PerfProbe'
 import Player from './Player'
 import RemotePlayers from './remote/RemotePlayers'
+import RiceField from './rice/RiceField'
+import Rolls from './rice/Rolls'
 import { Haze } from './Haze'
 import { SKY } from './sceneStyle'
 import ShaderWarmup from './ShaderWarmup'
@@ -33,9 +35,9 @@ const DevPerf = import.meta.env.DEV
   : null
 const showDevPerf = import.meta.env.DEV && new URLSearchParams(window.location.search).has('perf')
 
-// The climb is its own chunk, fetched once the lobby is on screen so it never delays
-// time-to-playable; it builds only the few stages round you (Climb.jsx).
-const Climb = lazy(() => import('./world/Climb'))
+// The track is its own chunk, fetched once the lobby is on screen so it never delays
+// time-to-playable; it builds its zones one by one (Track.jsx).
+const Track = lazy(() => import('./world/Track'))
 
 /**
  * Fires `onFirstFrame` after the renderer has actually drawn once.
@@ -66,7 +68,7 @@ function ViewDistance({ far }) {
 
 /**
  * The camera's vertical field of view for a screen `aspect` wide: 60 degrees on a
- * landscape screen; wider on one held upright, so your whole body and the wall ahead still
+ * landscape screen; wider on one held upright, so your sushi and what's either side of it still
  * fit across a phone in portrait instead of being cropped to a narrow slit.
  */
 const fovForAspect = (aspect) => (aspect >= 1 ? 60 : Math.min(84, 60 / Math.sqrt(Math.max(0.3, aspect))))
@@ -88,8 +90,7 @@ function AspectFov() {
  * The 3D view. Owns the renderer lifecycle: quality-driven settings, automatic preset
  * drops when FPS falls under budget, and recovery from a lost WebGL context.
  *
- * @param {{ onReady?: () => void }} props called once the avatar is in and a frame
- *   has been drawn
+ * @param {{ onReady?: () => void }} props called once a frame has been drawn
  */
 export function GameScene({ onReady }) {
   const { game } = useBloxity()
@@ -123,9 +124,8 @@ export function GameScene({ onReady }) {
     game.loadingStep('Preparing scene…')
   }, [game])
 
-  // Ready once every shader is compiled and the first real frame is drawn. The
-  // player's own avatar streams in afterwards (a blocky stand-in shows meanwhile), so a
-  // slow avatar CDN never holds the game up.
+  // Ready once every shader is compiled and the first real frame is drawn. The loading screen
+  // stays for the room and everybody's looks (App.jsx).
   useEffect(() => {
     if (!warmedUp || !firstFrame || readySent.current) return
     readySent.current = true
@@ -220,23 +220,25 @@ export function GameScene({ onReady }) {
         <Sky />
         <Lighting />
         <World />
+        <RiceField />
         {warmedUp && firstFrame && (
           <ErrorBoundary fallback={null}>
             <Suspense fallback={null}>
-              <Climb />
+              <Track />
             </Suspense>
           </ErrorBoundary>
         )}
         <Leaderboards />
         <TutorialArrows />
         <Particles />
-        {/* Frame order: everyone moves, their bodies are laid out, the camera follows. */}
+        {/* Frame order: everyone moves, their sushi and pets with them, the camera follows. */}
         <RemotePlayers />
         <Player />
-        <Critters />
+        <Rolls />
+        <ShowFX />
+        <Actors />
         <FollowCamera />
         <GainFX />
-        <Showcase />
         <ShaderWarmup onDone={handleWarmedUp} />
         {warmedUp && <FirstFrameSignal onFirstFrame={handleFirstFrame} />}
         <PerfProbe />

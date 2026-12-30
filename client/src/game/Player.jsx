@@ -1,154 +1,126 @@
 import { useFrame } from '@react-three/fiber'
-import { useCallback, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 
-import { segmentsOf } from '@shared/logic'
 import { stepMover } from '@shared/mover'
-import { TREADMILL, treadmillAt, treadmillZ } from '@shared/world'
+import { isCartOpen } from '@shared/logic'
+import { cartAt, cartZ, FIELD, groundAt, GYM, inField, PLACES, THROW } from '@shared/world'
 
 import { sfx } from '../audio/sfx'
 import { useBloxity } from '../bloxity/BloxityContext'
 import { actions } from '../net/actions'
 import { shareLook } from '../net/connection'
 import { getGame, useGame } from '../store/game'
-import { PADDLE, RUN_SPEED, STRIDE } from './critter/bodies'
-import { creatures, setBody, squash } from './critter/creatures'
-import { useHat } from './critter/useHat'
-import { useHead } from './critter/useHead'
+import { animate, avatars } from './avatar/avatars'
+import { hatMaterial } from './avatar/hats'
+import { useAvatar, useHat } from './avatar/useAvatar'
+import { playShow, showing } from './cutscenes'
 import { keepEmote, playEmote } from './emotes'
 import { footsteps } from './footsteps'
-import { burned, dropped, landed, slipped, zapped } from './moments'
-import { TREADMILL_LAY, placePlayer, runtime } from './runtime'
+import { runtime } from './runtime'
+import { dropAim, stepFlight, takeAim, timingNow } from './throwing'
 import useKeyboard from './useKeyboard'
 
-/** Hopping off a treadmill: this fast back and up. */
-const HOP_BACK = 9
-const HOP_UP = 9
-/** Falling off a wall, the legs run on nothing: this much faster and wider than in a jump. */
-const FLAIL = 26
-const FLAIL_SWING = 1.7
-/** Left alone this long (ms), a centipede starts dancing by itself, for DANCE_MS. */
-const BORED_MS = 12000
+/** Letting go of a cart: this fast back and up. */
+const HOP_BACK = 13
+const HOP_UP = 7
+/** Left alone this long (ms), you start dancing by yourself, for DANCE_MS. */
+const BORED_MS = 14000
 const DANCE_MS = 3200
 
-/** Feet on treadmill `index`, facing its screen: it's locked in place until a jump. */
-function getOn(index) {
-  const { player } = runtime
-  placePlayer(TREADMILL.x, TREADMILL.height, treadmillZ(index), { hx: 1, hz: 0, soft: true, ...TREADMILL_LAY })
-  player.pad = index
-  actions.run(index)
-  sfx.treadmillEnter()
+/** The nearest free place at cart `index`, as far to the front as there is one. */
+function placeAt(index) {
+  const { avatar, player } = runtime
+  const { z } = player.mover
+  let best = PLACES[0]
+  let least = Infinity
+  for (const place of PLACES) {
+    const atX = GYM.x + place.x
+    const atZ = cartZ(index) + place.z
+    let cost = place.row * 100 + Math.abs(atZ - z)
+    for (const other of avatars) if (other !== avatar && other.anim === 'push' && Math.abs(other.z - atZ) < 0.9 && Math.abs(other.x - atX) < 0.75) cost += 1000
+    if (cost >= least) continue
+    least = cost
+    best = place
+  }
+  return best
 }
 
-function getOff() {
+/** Both hands on cart `index`, facing it: that's where you stay until you jump or back off. */
+function grabCart(index) {
+  const { player } = runtime
+  player.place = placeAt(index)
+  player.lookAt = performance.now() + 700
+  player.cart = index
+  player.settled = false
+  actions.train(index)
+  sfx.cartGrab()
+}
+
+function letGo() {
   const { player } = runtime
   const m = player.mover
-  player.left = player.pad
-  player.pad = -1
-  m.mode = 'air'
+  player.left = player.cart
+  player.cart = -1
   m.vx = -HOP_BACK
   m.vy = HOP_UP
-  runtime.creature.chain.backing = true
-  actions.hop()
-  sfx.treadmillStop()
+  m.air = true
+  actions.leave()
+  sfx.cartStop()
   sfx.jump()
 }
 
+/** Where Auto Roll is heading at `time`: round and round the field, never the same way twice. */
+const wayX = (time) => ((FIELD.minX + FIELD.maxX) / 2) + (FIELD.maxX - 4) * Math.sin(time * 0.71)
+const wayZ = (time) => ((FIELD.minZ + FIELD.maxZ) / 2) + ((FIELD.maxZ - FIELD.minZ) / 2 - 4) * Math.sin(time * 0.43 + 1)
+
 /**
- * You: a centipede moved by your keys or the joystick, relative to the camera.
+ * You: moved by your keys or the joystick, relative to the camera, pushing your sushi.
  *
- * No physics engine: everything solid is an axis-aligned box and shared/mover.js walks,
- * climbs and hangs on them exactly, the same code the server checks you with. That keeps
- * the active rigid body count at zero. Pushing into a wall climbs it; a jump lets go.
- * Walking onto an open treadmill sets you running on it until you jump off.
- *
- * Reads and writes `runtime`; never touches React state per frame.
- *
- * @param {{ onAvatarReady?: () => void }} props
+ * No physics engine: shared/mover.js walks a circle among boxes, so there are no rigid bodies
+ * at all. Reads and writes `runtime`; never touches React state per frame.
  */
-export function Player({ onAvatarReady }) {
+export function Player() {
   const keys = useKeyboard()
   const held = useRef(false)
-  /** Holding forward as you go from a wall to the roof over it keeps you going outwards. */
-  const outward = useRef(false)
   /** When you last did anything. */
   const busyAt = useRef(0)
 
-  const { avatar, proportions } = useBloxity()
-  const { creature } = runtime
-  useHead(creature, { equipped: avatar, proportions, local: true, onReady: onAvatarReady })
+  const { avatar: equipped, proportions } = useBloxity()
+  const { avatar } = runtime
+  useAvatar(avatar, { equipped, local: true })
   const hat = useGame((s) => s.profile.hat)
-  useHat(creature, hat)
-  useEffect(() => shareLook(avatar, proportions), [avatar, proportions])
+  useHat(avatar, hat)
+  useEffect(() => shareLook(equipped, proportions), [equipped, proportions])
 
-  const profile = useGame((s) => s.profile)
+  const rice = useGame((s) => s.profile.rice)
+  const using = useGame((s) => s.profile.using)
+  const team = useGame((s) => s.profile.team)
   useEffect(() => {
-    creature.segments = segmentsOf(profile)
-    if (creature.body !== profile.body) setBody(creature, profile.body)
-  }, [creature, profile])
+    avatar.roll.rice = rice
+    avatar.roll.using = using
+    avatar.team = team
+  }, [avatar, rice, using, team])
 
   useEffect(() => {
-    creatures.add(creature)
-    if (creature.chain.count === 0) placePlayer(runtime.player.position.x, runtime.player.position.y, runtime.player.position.z)
-    return () => creatures.delete(creature)
-  }, [creature])
-
-  const handleEvent = useCallback((event) => {
-    switch (event) {
-      case 'jump':
-        sfx.jump()
-        break
-      case 'slip':
-      case 'glass':
-        slipped(event === 'glass')
-        break
-      case 'zap':
-        zapped()
-        break
-      case 'fade':
-        dropped()
-        break
-      case 'edge':
-        // At the glass, held back for a moment: felt more than heard.
-        navigator.vibrate?.(18)
-        sfx.click()
-        break
-      case 'kill':
-        burned()
-        break
-      default:
-    }
-  }, [])
+    avatars.add(avatar)
+    return () => avatars.delete(avatar)
+  }, [avatar])
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05)
-    const { player, input, camera, creature } = runtime
+    const { avatar: me, player, input, camera, flight } = runtime
     const m = player.mover
     const k = keys.current
     const now = performance.now()
 
     const pressed = k.jump || input.jump
-    const still = player.frozen || now < player.holdUntil
-    const jump = pressed && !held.current && !still
+    const jump = pressed && !held.current && !player.frozen && !flight.phase
     held.current = pressed
-
-    if (player.pad >= 0) {
-      // Running on the spot.
-      if (jump) getOff()
-      else {
-        creature.phase += RUN_SPEED * STRIDE * dt
-        creature.stride += (1 - creature.stride) * Math.min(1, 10 * dt)
-        keepEmote(now, false, false, false)
-        creature.chain.advance(m.x, m.y, m.z, 0, 1, 0, 0, 0, dt, 0)
-        player.speed = 0
-        player.grounded = true
-        player.anim = 'run'
-        return
-      }
-    }
 
     let side = 0
     let ahead = 0
-    if (!still) {
+    const busy = stepFlight(dt)
+    if (!player.frozen && !busy) {
       side = (k.right ? 1 : 0) - (k.left ? 1 : 0) + input.joyX
       ahead = (k.forward ? 1 : 0) - (k.backward ? 1 : 0) + input.joyY
       const l = Math.hypot(side, ahead)
@@ -157,61 +129,98 @@ export function Player({ onAvatarReady }) {
         ahead /= l
       }
     }
-    if (ahead < 0.2) outward.current = false
-    const away = outward.current ? -ahead : ahead
     const sin = Math.sin(camera.yaw)
     const cos = Math.cos(camera.yaw)
-    const ix = -sin * away + cos * side
-    const iz = -cos * away - sin * side
+    let ix = -sin * ahead + cos * side
+    let iz = -cos * ahead - sin * side
+    const steering = ix * ix + iz * iz > 0.02
 
-    const wasOn = m.n
-    stepMover(m, ix, iz, jump, dt, player.can, runtime.time)
-    // Up a wall and under the roof over it, still holding forward: carry on outwards.
-    if (m.n === 5 && wasOn !== 5 && wasOn !== 0) outward.current = ahead >= 0.2 && ix * m.hx + iz * m.hz < 0
-    else if (m.n !== 5) outward.current = false
-    if (m.event) {
-      const { event } = m
-      handleEvent(event)
-    }
-
-    const air = m.mode === 'air' ? 1 : 0
-    const reach = m.mode === 'climb' ? player.can.climb : Math.max(player.can.walk, Math.abs(m.vy))
-    const moved = creature.chain.advance(m.x, m.y, m.z, m.n, m.hx, m.hy, m.hz, air, dt, reach)
-    footsteps(m, moved, dt, player.can.grip)
-    const falling = air && m.slipped
-    creature.phase += moved * STRIDE + air * (falling ? FLAIL : PADDLE) * dt
-    if (air) player.top = Math.max(player.top, m.y)
-    else {
-      const drop = m.mode === 'ground' ? player.top - m.y : 0
-      player.top = -Infinity
-      if (drop > 0.6) {
-        squash(creature, drop)
-        landed(drop)
+    let anim = 'idle'
+    // Over your head it goes, highest where the meter is green.
+    me.raised = flight.phase === 'aim' ? 0.1 + 0.9 * timingNow() : flight.phase === 'wait' ? 1 : 0
+    if (player.cart >= 0) {
+      // Any way but on lets go of it; first let go of the keys that brought you.
+      if (!steering) player.settled = true
+      if (jump || ix < -0.5 || (player.settled && steering && ix < 0.75)) letGo()
+      else {
+        // Up to the handle, and on the spot from there; further up when somebody in front leaves.
+        if (now > player.lookAt) {
+          player.lookAt = now + 500 + Math.random() * 600
+          player.place = placeAt(player.cart)
+        }
+        const pull = 1 - Math.exp(-10 * dt)
+        m.x += (GYM.x + player.place.x - m.x) * pull
+        m.z += (cartZ(player.cart) + player.place.z - m.z) * pull
+        m.yaw += Math.atan2(Math.sin(Math.PI / 2 - m.yaw), Math.cos(Math.PI / 2 - m.yaw)) * pull
+        m.y = groundAt(m.x, m.z)
+        m.vx = m.vz = m.speed = 0
+        anim = 'push'
       }
+    } else if (flight.phase) {
+      // On the line: only back off it.
+      if (flight.phase === 'aim') {
+        if (iz > 0.4) dropAim()
+        m.yaw += Math.atan2(Math.sin(Math.PI - m.yaw), Math.cos(Math.PI - m.yaw)) * (1 - Math.exp(-10 * dt))
+      } else if (flight.phase === 'show' ? flight.age < 0.5 : flight.phase === 'fly' && flight.age < 0.5) anim = 'throw'
+      m.vx = m.vz = m.speed = 0
+    } else {
+      const game = getGame()
+      const { passes } = game.profile
+      if (!steering && passes.autoRoll && game.autoRoll && !player.frozen && inField(m.x, m.z)) {
+        const time = state.clock.elapsedTime * 0.9
+        const dx = wayX(time) - m.x
+        const dz = wayZ(time) - m.z
+        const far = Math.max(1, Math.hypot(dx, dz))
+        ix = dx / far
+        iz = dz / far
+      }
+      const event = stepMover(m, ix, iz, jump, dt)
+      if (event === 'jump') sfx.jump()
+      else if (event === 'land') sfx.jumpLand()
+      footsteps(m, dt)
+      anim = m.air ? 'jump' : m.speed > 0.6 ? 'walk' : 'idle'
+
+      // Walked up to an open cart: hands on it. (One you just let go of has to be left first.)
+      const cart = m.air || player.frozen ? -1 : cartAt(m.x, m.z)
+      if (cart !== player.left && !m.air) player.left = -1
+      if (cart >= 0 && m.x > GYM.minX + 1.4 && player.left !== cart && isCartOpen(game.profile, cart)) grabCart(cart)
+
+      // Over the line with something to throw.
+      if (m.z > THROW.line + 1.6) player.armed = true
+      else if (player.armed && !m.air && !player.frozen && m.z < THROW.line && Math.abs(m.x) < THROW.maxX && me.roll.rice > 0) takeAim()
     }
-    // In a jump too: most of the body is still running along behind.
-    const going = falling ? FLAIL_SWING : m.speed > 0.5 ? Math.min(1, 0.4 + m.speed / 9) : 0
-    creature.stride += (going - creature.stride) * Math.min(1, 10 * dt)
 
     player.position.set(m.x, m.y, m.z)
     player.speed = m.speed
-    player.grounded = !air
-    if (m.speed > 0.5 || air || m.mode === 'climb' || player.frozen || !busyAt.current) busyAt.current = now
+    player.anim = anim
+    me.x = m.x
+    me.y = m.y
+    me.z = m.z
+    me.yaw = m.yaw
+    me.speed = m.speed
+    me.anim = anim
+    me.roll.hidden = player.cart >= 0
+    // Everybody else sees you on the line meanwhile.
+    if (showing()) playShow(me)
+    animate(me, dt)
+
+    if (anim !== 'idle' || flight.phase || player.frozen || !busyAt.current) busyAt.current = now
     else if (now - busyAt.current > BORED_MS) {
       busyAt.current = now
-      if (!creature.emote) playEmote('dance', { ms: DANCE_MS, still: true, quiet: true })
+      if (!me.emote) playEmote('dance', { ms: DANCE_MS, still: true, quiet: true })
     }
-    keepEmote(now, m.speed > 0.5 || air === 1, m.mode === 'climb', falling)
-    player.anim = air ? 'jump' : m.mode === 'climb' ? 'climb' : m.speed > 0.5 ? 'walk' : 'idle'
-
-    // Walked onto a treadmill: off you go. (One you just hopped off has to be left first.)
-    if (m.mode !== 'ground' || player.frozen) return
-    const pad = m.y > TREADMILL.height - 0.1 && m.y < TREADMILL.height + 0.1 && m.x > TREADMILL.minX + 1 ? treadmillAt(m.x, m.z) : -1
-    if (pad !== player.left) player.left = -1
-    if (pad >= 0 && player.left !== pad && getGame().openPads[pad]) getOn(pad)
+    keepEmote(now, m.speed > 0.6 || m.air, player.cart >= 0 || flight.phase !== '')
   })
 
-  return <primitive object={creature.head} />
+  return (
+    <>
+      <primitive object={avatar.root} />
+      {/* So that the hats' shader is made with all the others, before anybody wears one. */}
+      <mesh visible={false} material={hatMaterial()}>
+        <bufferGeometry />
+      </mesh>
+    </>
+  )
 }
 
 export default Player

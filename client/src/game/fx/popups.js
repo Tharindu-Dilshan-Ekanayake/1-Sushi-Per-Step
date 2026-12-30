@@ -3,7 +3,7 @@ import { Vector3 } from 'three'
 /**
  * Floating "+12" text: a fixed pool of DOM elements (max 10 alive), positioned by
  * projecting a world point each frame. When the pool is full the oldest popup is
- * recycled, so a fast treadmill can never pile up elements.
+ * recycled, so fast rolling can never pile up elements.
  */
 
 export const POPUP_POOL_SIZE = 10
@@ -22,6 +22,8 @@ export function registerPopupElements(elements) {
     pool.push({
       el,
       texts: [...el.querySelectorAll('[data-popup-text]')],
+      icon: el.querySelector('[data-popup-icon]'),
+      power: false,
       // What the DOM currently shows, so spawning only writes what changed.
       text: null,
       color: null,
@@ -38,8 +40,9 @@ export function registerPopupElements(elements) {
  * @param {string} text
  * @param {{ x: number, y: number, z: number }} position world point to rise from
  * @param {{ scale?: number, color?: string, life?: number }} [style]
+ * @param {boolean} [power] with the Power icon behind it
  */
-export function spawnPopup(text, position, { scale = 1, color = '#c9dcf2', life = LIFE_MS } = {}) {
+export function spawnPopup(text, position, { scale = 1, color = '#c9dcf2', life = LIFE_MS } = {}, power = false) {
   if (pool.length === 0) return
   let slot = null
   for (const p of pool) {
@@ -61,6 +64,10 @@ export function spawnPopup(text, position, { scale = 1, color = '#c9dcf2', life 
   if (slot.color !== color) {
     slot.color = color
     slot.texts[1].style.color = color
+  }
+  if (slot.power !== power) {
+    slot.power = power
+    slot.icon.style.display = power ? 'block' : 'none'
   }
   // Hidden until the next frame places it, so it never shows at the corner first.
   slot.el.style.opacity = '0'

@@ -2,28 +2,28 @@ import { useProgress } from '@react-three/drei'
 import { useEffect, useState } from 'react'
 
 import { useGame } from '../store/game'
-import LoadingCentipede from './LoadingCentipede'
+import LoadingSushi from './LoadingSushi'
 import StrokeText from './StrokeText'
 
 const TIPS = [
-  'Every step on a treadmill grows your body!',
-  'More levels = more legs = more Grip to climb with.',
-  'Walk into a wall to climb it. Jump to let go!',
-  'The purple WIN pads pay double!',
-  'Spend Wins on new bodies: each one trains faster.',
-  'Pop the bubbles while you run for extra XP!',
-  'Rebirth for more XP from every step, forever.',
-  'Stay on the white frames: red glass is slippery!',
+  'Every step over the rice makes your sushi bigger!',
+  'Stop the meter in the green for a PERFECT throw!',
+  'The further it flies, the more each grain pays.',
+  'More Power at the gym = longer throws.',
+  'Better rice gives you more grains per step.',
+  'Pop the bubbles at the gym for extra Power!',
+  'Rebirth for three times the Power, forever.',
+  'Pets bring you extra rice. Hatch an egg!',
+  'Two of the same pet make it stronger.',
+  'The rice grows back in a few seconds.',
   'Come back tomorrow for a bigger daily reward.',
-  'Hold up on a zigzag: your centipede finds the way!',
-  'Call a race: everyone in it is just as fast!',
   'A rubber duck on your head? See the Shop!',
   'Finish all three daily quests for a bonus!',
-  'Your legs keep training while you are away.',
+  'You keep training while you are away.',
 ]
 
 /**
- * The loading screen's backdrop, the yard under a cyan sky in plain CSS (no image to
+ * The loading screen's backdrop, the lobby under a cyan sky in plain CSS (no image to
  * download): a few puffy clouds, the brick wall, and the striped lawn. Layers, top first.
  */
 const cloud = (x, y, s) =>
@@ -32,8 +32,8 @@ const YARD_BACKDROP = [
   cloud(16, 17, 1),
   cloud(80, 11, 1.2),
   cloud(60, 30, 0.7),
-  'repeating-linear-gradient(90deg, #66e81c 0 9vw, #57cd17 9vw 18vw) bottom / 100% 26% no-repeat',
-  'repeating-linear-gradient(90deg, #c98a35 0 5vw, #b0752a 5vw 10vw) 0 74% / 100% 17% no-repeat',
+  'repeating-linear-gradient(90deg, #5fe03a 0 9vw, #52cc30 9vw 18vw) bottom / 100% 26% no-repeat',
+  'repeating-linear-gradient(90deg, #ff8a2e 0 5vw, #ee7a22 5vw 10vw) 0 74% / 100% 17% no-repeat',
   'linear-gradient(180deg, #19b9f2 0%, #b8f4f4 70%)',
 ].join(', ')
 
@@ -43,7 +43,7 @@ const LONG_WAIT_MS = 6000
 /**
  * Full-screen loading overlay. Progress is drei's asset loader progress, blended with a
  * time-based creep so a single large download never looks frozen, and it only reaches
- * 100% when you're in: the scene drawn, a room joined and your save there.
+ * 100% when you're in: the scene drawn, a room joined, your save there and everybody dressed.
  *
  * @param {{ built: boolean, done: boolean }} props `built` once the scene is up
  */
@@ -52,7 +52,7 @@ export function LoadingScreen({ built, done }) {
   const [creep, setCreep] = useState(0)
   const [hidden, setHidden] = useState(false)
   const [long, setLong] = useState(false)
-  const wait = useGame((s) => s.net.message)
+  const wait = useGame((s) => (s.arrived ? 'Dressing everyone…' : s.net.message))
   const [tip] = useState(() => TIPS[Math.floor(Math.random() * TIPS.length)])
 
   useEffect(() => {
@@ -87,26 +87,26 @@ export function LoadingScreen({ built, done }) {
       }}
     >
       <div style={{ fontSize: 'min(14px, 2.2vh, 3.3vw)' }}>
-        <LoadingCentipede />
+        <LoadingSushi />
       </div>
 
-      {/* The game's name: +1 CENTIPEDE over a big rainbow LEGS, tilted like a sticker. */}
+      {/* The game's name: +1 SUSHI over PER STEP, tilted like a sticker. */}
       <h1 className="m-0 flex flex-col items-center text-center leading-none" style={{ transform: 'rotate(-3deg)' }}>
-        <span style={{ fontSize: 'clamp(34px, min(7vw, 14vh), 76px)' }}>
-          <StrokeText stroke="0.16em" gradient="linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #ffe36b 56%, #ffb21e 100%)">
-            +1 CENTIPEDE
-          </StrokeText>
-        </span>
-        <span style={{ fontSize: 'clamp(60px, min(11vw, 22vh), 132px)', marginTop: '-0.08em' }}>
+        <span style={{ fontSize: 'clamp(60px, min(11vw, 22vh), 132px)' }}>
           <StrokeText
             stroke="0.15em"
-            gradient="linear-gradient(90deg, #ff4a4a 0%, #ff9a1e 18%, #ffe23a 36%, #4be05a 54%, #2fd0ff 72%, #b05cff 90%, #ff5fd2 100%)"
+            gradient="linear-gradient(180deg, #fff27a 0%, #ffc61e 45%, #ff6a2a 100%)"
           >
-            LEGS
+            +1 SUSHI
+          </StrokeText>
+        </span>
+        <span style={{ fontSize: 'clamp(30px, min(6vw, 12vh), 66px)', marginTop: '-0.1em' }}>
+          <StrokeText stroke="0.16em" gradient="linear-gradient(180deg, #ffffff 0%, #ffffff 55%, #ffe36b 56%, #ffb21e 100%)">
+            PER STEP
           </StrokeText>
         </span>
         <span className="text-base md:text-xl" style={{ marginTop: '0.4em' }}>
-          <StrokeText stroke={5}>TRAIN • GROW • CLIMB • REBIRTH</StrokeText>
+          <StrokeText stroke={5}>ROLL • THROW • SELL • REBIRTH</StrokeText>
         </span>
       </h1>
 

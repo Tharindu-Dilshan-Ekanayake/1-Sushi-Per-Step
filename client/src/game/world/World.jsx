@@ -1,19 +1,17 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
-
-import { sectionAt } from '@shared/world'
 
 import { useGame } from '../../store/game'
 import { useQuality } from '../../store/quality'
 import { asToyInstance, BlockSet, disposeBlocks, PropBuilder } from '../blocks'
 import { sharedMaterials, toyTime } from '../materials'
-import { runtime, worldTime } from '../runtime'
 import { glyphsReady, textMaterial } from '../text/glyphs'
 import { TextBuilder } from '../text/TextBuilder'
-import { buildBodySigns, buildLobby } from './lobby'
+import Gym from './Gym'
+import { buildLobby, buildSigns } from './lobby'
 
-/** From this far up the climb the yard is below the fog: not drawn at all. */
-const LOBBY_GONE = 3
+/** From this far down the track (z) the lobby is behind the camera and below the fog: not drawn. */
+const LOBBY_GONE = -75
 
 const disposeText = (meshes) => {
   for (const mesh of meshes) mesh.geometry.dispose()
@@ -22,22 +20,23 @@ const disposeText = (meshes) => {
 /**
  * The lobby: every box in one InstancedMesh (and those whose pattern moves in another),
  * every round thing merged into one mesh, the ground, and the lettering as two on the shared
- * glyph texture. Six draw calls in all, plus one for the signs that change as you unlock
- * bodies.
+ * glyph texture. Six draw calls in all, plus three for what changes with what you own: signs, and
+ * the gym's carts.
  */
 export function World() {
   const shadows = useQuality((s) => s.settings.shadows === 'realtime')
   const labelDistance = useQuality((s) => s.settings.labelDistance)
-  const bodies = useGame((s) => s.profile.bodies)
-  const owned = bodies.join()
+  const camera = useThree((s) => s.camera)
+  const owned = useGame((s) => s.profile.rices.join())
+  const using = useGame((s) => s.profile.using)
+  const rebirths = useGame((s) => s.profile.rebirths)
   const groupRef = useRef(null)
   const [lettered, setLettered] = useState(false)
 
   useFrame((state) => {
     // The clock of every animated pattern in the game.
     toyTime.value = state.clock.elapsedTime
-    runtime.time = worldTime()
-    if (groupRef.current) groupRef.current.visible = sectionAt(runtime.player.position.z) < LOBBY_GONE
+    if (groupRef.current) groupRef.current.visible = camera.position.z > LOBBY_GONE
   })
 
   useEffect(() => {
@@ -79,9 +78,9 @@ export function World() {
   const signs = useMemo(() => {
     if (!lettered) return []
     const text = new TextBuilder()
-    buildBodySigns(text, owned.split(','))
+    buildSigns(text, { rices: owned.split(','), using, rebirths })
     return text.build()
-  }, [lettered, owned])
+  }, [lettered, owned, using, rebirths])
   useEffect(() => () => disposeText(signs), [signs])
 
   return (
@@ -90,6 +89,7 @@ export function World() {
         <primitive key={mesh.uuid} object={mesh} castShadow={shadows} receiveShadow={shadows} />
       ))}
       <primitive object={props} castShadow={shadows} />
+      <Gym />
       {/* After all that stands on it: what is hidden is never painted. */}
       <primitive object={floor} receiveShadow={shadows} renderOrder={0.5} />
       {[...lettering, ...signs].map((mesh) => (

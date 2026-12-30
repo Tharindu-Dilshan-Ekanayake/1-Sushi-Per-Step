@@ -22,7 +22,7 @@ import { getBloxityState, useBloxityStore } from './store'
 /** Boards the game declares; scores come from the game server (or, offline, below). */
 export const LEADERBOARDS = [
   { id: 'rebirths', label: 'Rebirths', order: 'desc', mode: 'best', format: 'number', reset: 'none' },
-  { id: 'wins', label: 'Total Wins', order: 'desc', mode: 'best', format: 'compact', reset: 'none' },
+  { id: 'cash', label: 'Total Cash', order: 'desc', mode: 'best', format: 'compact', reset: 'none' },
   { id: 'playtime', label: 'Minutes Played', order: 'desc', mode: 'best', format: 'number', reset: 'none' },
 ]
 
@@ -138,8 +138,8 @@ function installSettings(sdk) {
 function onPlayerEvent(event, data) {
   switch (event) {
     case 'respawn_request':
-      // Not while a win plays: it takes you home by itself.
-      if (!runtime.player.frozen) goHome()
+      // Not while a sushi flies: it takes you back by itself.
+      if (!runtime.player.frozen && !runtime.flight.phase) goHome()
       return
     case 'play_emote':
       playBoxityEmote(data)
@@ -222,7 +222,7 @@ function boardScores(profile) {
   const stats = profile?.stats || {}
   return {
     rebirths: Math.floor(Number(profile?.rebirths) || 0),
-    wins: Math.floor(Number(stats.totalWins) || 0),
+    cash: Math.floor(Number(stats.totalCash) || 0),
     playtime: Math.floor((Number(stats.playtime) || 0) / 60),
   }
 }
@@ -230,7 +230,7 @@ function boardScores(profile) {
 /**
  * Online, the game server submits leaderboard scores. Offline (no server, see
  * net/localServer.js) nobody would, so the browser does: after profile changes (each
- * win, rebirth...), throttled, and only scores higher than the last sent ("best" mode
+ * throw, rebirth...), throttled, and only scores higher than the last sent ("best" mode
  * boards keep the best anyway). Signed-in players only: a guest has no board entry.
  */
 function installOfflineLeaderboards(sdk) {

@@ -21,6 +21,8 @@ export const COLORS = {
   pink: '#ec3e9b',
   grey: '#adb4c1',
   slate: '#465273',
+  /** The level bar, as the rice shop's gold. */
+  gold: '#ffb52e',
 }
 
 /** The studded face of a brick, from a colour or a gradient. */
@@ -28,5 +30,5 @@ export const brick = (face) => (face.includes('gradient') ? { backgroundImage: `
 
 /** The dark see-through plate behind numbers. */
 export const PLATE = 'rgba(28, 32, 44, 0.62)'
-/** The solid dark bar behind the level and Grip. */
+/** The solid dark bar behind the level. */
 export const BAR = '#1f2433'

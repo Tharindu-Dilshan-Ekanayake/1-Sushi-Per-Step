@@ -1,122 +1,102 @@
-import { rebirthMultiplier, MAX_LEVEL, xpForLevel } from '@shared/balance'
-import { formatFull } from '@shared/format'
-import { gripOf, legsOf } from '@shared/logic'
+import { BOOSTS, FIRST_ROLL, xpForLevel } from '@shared/balance'
+import { formatClock, formatFull, formatNumber } from '@shared/format'
+import { canRebirth } from '@shared/logic'
 
-import { guideOver, useGame } from '../../store/game'
+import { guideStep, useGame } from '../../store/game'
 import Icon from '../Icon'
 import StrokeText from '../StrokeText'
-import { BuyButton, ChunkyButton, Price } from './parts'
+import useNow from '../useNow'
+import { useTouch } from '../useTouch'
 import { BAR, COLORS, PLATE, u } from './style'
 
-/** Green while there's plenty, sand-coloured under half, red when it's nearly gone. */
-const gripColor = (left) =>
-  left > 0.5 ? '#a9ee6f' : left > 0.2 ? '#e2c676' : '#f56b5b'
-
-/** What's left of your Grip, while you climb. */
-function GripBar() {
-  const grip = useGame((s) => s.grip)
-  const full = useGame((s) => (s.race?.running ? s.race.can.grip : gripOf(s.profile)))
-  if (grip < 0) return null
-  const left = Math.min(1, grip / full)
+/** The boosts running, and for how much longer. */
+function Boosts() {
+  const boosts = useGame((s) => s.profile.boosts)
+  const now = useNow(1000)
+  const on = BOOSTS.filter((b) => boosts[b] > now)
+  if (!on.length) return null
   return (
-    <div className="relative" style={{ width: u(580), height: u(56), background: BAR, border: `${u(6)} solid #171b27`, borderRadius: u(16) }}>
-      <div className="absolute inset-0 origin-left" style={{ transform: `scaleX(${left})`, transition: 'transform 0.12s linear', background: gripColor(left), borderRadius: u(9) }} />
-      <div className="absolute inset-0 flex items-center justify-between" style={{ padding: `0 ${u(20)}`, fontSize: u(29) }}>
-        <StrokeText stroke={u(6)}>GRIP</StrokeText>
-        <StrokeText stroke={u(6)}>
-          {grip}/{full}
-        </StrokeText>
-      </div>
+    <div className="flex" style={{ gap: u(14) }}>
+      {on.map((b) => (
+        <span key={b} className="flex items-center" style={{ height: u(50), padding: `0 ${u(18)} 0 ${u(8)}`, gap: u(8), borderRadius: u(25), background: PLATE, fontSize: u(28) }}>
+          <Icon name={b} size={u(42)} />
+          <StrokeText stroke={u(6)} fill="#a8ff5c">
+            x2 {formatClock(boosts[b] - now)}
+          </StrokeText>
+        </span>
+      ))}
     </div>
   )
 }
 
-function Chips() {
-  const legs = useGame((s) => legsOf(s.profile))
-  const level = useGame((s) => s.profile.level)
-  const bonus = useGame((s) => Math.round((rebirthMultiplier(s.profile.rebirths) - 1) * 100))
-  const chip = { height: u(52), padding: `0 ${u(20)} 0 ${u(8)}`, gap: u(10), borderRadius: u(26), background: PLATE }
+/** One line over your sushi: what to do next while the guide is on, or how to get off a treadmill. */
+function Hint() {
+  const step = useGame(guideStep)
+  const rice = useGame((s) => s.profile.rice)
+  const { cart, stand } = useGame((s) => s.zone)
+  const touch = useTouch()
+  let text = step?.text
+  if (step?.id === 'roll') text = `Roll your sushi (${Math.min(FIRST_ROLL, rice)}/${FIRST_ROLL})`
+  else if (step?.id === 'throw' && rice === 0) text = 'Roll some rice first!'
+  else if (step?.id === 'buy' && stand === 1) text = touch ? 'Tap BUY!' : 'Press E to buy!'
+  else if (!step && cart >= 0) text = 'Move to leave'
+  if (!text) return null
   return (
-    <div className="flex" style={{ gap: u(16) }}>
-      <span className="flex items-center" style={chip}>
-        <Icon name="legs" size={u(48)} />
-        <span style={{ fontSize: u(29) }}>
-          <StrokeText stroke={u(6)}>{legs} LEGS</StrokeText>
-        </span>
-        <span style={{ fontSize: u(20) }}>
-          <StrokeText stroke={u(5)} fill="#cfe6ff">
-            +2 AT LV {level + 1}
-          </StrokeText>
-        </span>
-      </span>
-      <span className="flex items-center" style={chip}>
-        <Icon name="rebirth" size={u(46)} />
-        <span style={{ fontSize: u(29) }}>
-          <StrokeText stroke={u(6)} fill="#d99bff">
-            REBIRTH +{bonus}%
-          </StrokeText>
-        </span>
-      </span>
-    </div>
+    <span key={step?.id ?? 'leave'} className="pp-drop" style={{ padding: `${u(10)} ${u(34)}`, borderRadius: u(12), background: 'rgba(20, 22, 34, 0.55)', fontSize: `max(${u(38)}, 14px)`, lineHeight: 1.1 }}>
+      <StrokeText stroke="0.2em">{text}</StrokeText>
+    </span>
+  )
+}
+
+/** The grains on your sushi. */
+function Rice() {
+  const rice = useGame((s) => s.profile.rice)
+  return (
+    <span className="flex items-center" style={{ gap: u(12), fontSize: u(46), lineHeight: 1 }}>
+      <Icon name="sushi" size={u(58)} />
+      <StrokeText stroke={u(9)} fill="#ffe04a">
+        RICE {formatNumber(rice)}
+      </StrokeText>
+    </span>
   )
 }
 
 function Bar() {
   const level = useGame((s) => s.profile.level)
   const xp = useGame((s) => s.profile.xp)
+  const full = useGame((s) => canRebirth(s.profile))
+  const openPanel = useGame((s) => s.openPanel)
   const need = xpForLevel(level)
   return (
-    <div className="relative" style={{ width: u(864), maxWidth: '96vw', height: u(88), background: BAR, border: `${u(7)} solid #171b27`, borderRadius: u(16) }}>
-      <div className="absolute inset-0 origin-left" style={{ transform: `scaleX(${Math.min(1, xp / need)})`, transition: 'transform 0.2s ease-out', background: COLORS.blue, borderRadius: u(9) }} />
-      <div className="absolute inset-0 flex items-center justify-between" style={{ padding: `0 ${u(24)}`, fontSize: u(44) }}>
-        <StrokeText stroke={u(9)}>Level {level}</StrokeText>
-        <StrokeText stroke={u(9)}>
-          {formatFull(xp)}/{formatFull(need)}
-        </StrokeText>
+    <button
+      type="button"
+      aria-label={`Level ${level}`}
+      disabled={!full}
+      onClick={() => openPanel('rebirth')}
+      className={`relative block p-0 ${full ? 'pp-btn pointer-events-auto' : ''}`}
+      style={{ width: u(690), maxWidth: '96vw', height: u(78), background: BAR, border: `${u(7)} solid #171b27`, borderRadius: u(14), color: 'inherit', font: 'inherit' }}
+    >
+      <div className="absolute inset-0 origin-left" style={{ transform: `scaleX(${full ? 1 : Math.min(1, xp / need)})`, transition: 'transform 0.2s ease-out', background: full ? COLORS.pink : COLORS.gold, borderRadius: u(8) }} />
+      <div className={`absolute inset-0 flex items-center ${full ? 'justify-center' : 'justify-between'}`} style={{ padding: `0 ${u(24)}`, fontSize: u(42) }}>
+        <StrokeText stroke={u(9)}>{full ? `Level ${level} - REBIRTH NOW!` : `Level ${level}`}</StrokeText>
+        {!full && (
+          <StrokeText stroke={u(9)}>
+            {formatFull(xp)} / {formatFull(need)}
+          </StrokeText>
+        )}
       </div>
-    </div>
+    </button>
   )
 }
 
-const LEVEL_PACKS = [
-  { sku: 'level_1', label: '+1 Level', face: COLORS.orange },
-  { sku: 'level_4', label: '+4 Levels', face: COLORS.blue },
-  { sku: 'level_20', label: '+20 Levels', face: COLORS.red },
-]
-
-function LevelButtons() {
-  const openPanel = useGame((s) => s.openPanel)
-  return (
-    // Room above for the prices, clear of the bar.
-    <div className="flex" style={{ gap: u(14), marginTop: u(26) }}>
-      {LEVEL_PACKS.map(({ sku, label, face }) => (
-        <BuyButton key={sku} sku={sku} title={label} face={face} style={{ width: u(246), height: u(80), gap: u(4), justifyContent: 'flex-start', paddingLeft: u(8) }}>
-          <Icon name="legs" size={u(54)} />
-          <span style={{ fontSize: u(30) }}>
-            <StrokeText stroke={u(7)}>{label}</StrokeText>
-          </span>
-          <span className="absolute flex leading-none" style={{ right: u(4), top: u(-40) }}>
-            <Price sku={sku} size={30} />
-          </span>
-        </BuyButton>
-      ))}
-      <ChunkyButton face={COLORS.green} title="More levels" onClick={() => openPanel('store')} style={{ width: u(84), height: u(80), fontSize: u(60) }}>
-        <StrokeText stroke={u(11)}>+</StrokeText>
-      </ChunkyButton>
-    </div>
-  )
-}
-
-/** The bottom of the screen: Grip while you climb, legs and rebirth, your level, levels for sale. */
+/** The bottom of the screen: your boosts, your sushi and your level. */
 export function LevelBar() {
-  // Nothing for sale in the way of the guide.
-  const selling = useGame((s) => guideOver(s) && s.profile.level < MAX_LEVEL)
   return (
-    <div className="hud-bottom pointer-events-none absolute flex flex-col items-center" style={{ gap: u(12) }}>
-      <GripBar />
-      <Chips />
+    <div className="hud-bottom pointer-events-none absolute flex flex-col items-center" style={{ gap: u(10) }}>
+      <Boosts />
+      <Hint />
+      <Rice />
       <Bar />
-      {selling && <LevelButtons />}
     </div>
   )
 }

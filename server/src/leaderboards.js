@@ -2,9 +2,9 @@ import { saveProfile, topPlayers } from './db.js'
 import { activePlayers, broadcastAll } from './registry.js'
 
 const REFRESH_MS = 60_000
-let cached = { rebirths: [], wins: [], playtime: [], updatedAt: 0 }
+let cached = { rebirths: [], cash: [], playtime: [], updatedAt: 0 }
 
-/** Latest top-10 boards (Most Rebirths, Most Wins, Most Playtime). */
+/** Latest top-10 boards (Most Rebirths, Most Cash, Most Playtime). */
 export function getLeaderboards() {
   return cached
 }

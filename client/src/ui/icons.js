@@ -6,7 +6,7 @@
  * be inlined side by side without clashing.
  */
 
-import { bodyById } from '@shared/balance'
+import { EGGS, petById, riceById } from '@shared/balance'
 
 import rebirthImage from '../assets/rebirth.webp'
 
@@ -51,17 +51,92 @@ const trophy = svg(
   vgrad('tr-g', GOLD),
 )
 
-/** Levels and legs: one of the centipede's own, on its ball, in a big shoe. */
-const legs = svg(
-  `<g stroke-linejoin="round" stroke-linecap="round">
-    <path d="M36 32l19 20-14 24" fill="none" stroke="${OUT}" stroke-width="35"/>
-    <path d="M36 32l19 20-14 24" fill="none" stroke="#f0b98a" stroke-width="23"/>
-    <path d="M22 95V78c0-7 5-11 11-9l21 3c6 7 14 6 25 9 10 2 16 7 16 14z" fill="#b5682f" stroke="${OUT}" stroke-width="6"/>
-    <path d="M25 90h67" fill="none" stroke="#fff3d6" stroke-width="7"/>
+/** Cash: a fat bundle of green notes. */
+const cash = svg(
+  `<g stroke="${OUT}" stroke-width="6" stroke-linejoin="round">
+    <path d="M10 62l52-24 30 16-52 26z" fill="#1f8a2e"/><path d="M10 50l52-24 30 16-52 26z" fill="#2fb53f"/>
+    <path d="M10 38l52-24 30 16-52 26z" fill="#6fe85a"/>
   </g>
-  <circle cx="30" cy="25" r="22" fill="#ff5a34" stroke="${OUT}" stroke-width="6"/>
-  <path d="M12 33a20 20 0 0 0 36 0q-18 6-36 0z" fill="#fbe6b4"/>
-  <path d="M18 10a19 19 0 0 1 24 0q-3 8-12 8t-12-8z" fill="#b3171c"/>`,
+  <ellipse cx="51" cy="35" rx="13" ry="8" fill="#2fb53f"/><path d="M29 47l6 3M66 21l6 3" stroke="#2fb53f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M34 26l12 7v36l-12-7z" fill="#ffe27a" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`,
+)
+
+/** Power: a dumbbell. */
+const power = svg(
+  `<g stroke="${OUT}" stroke-width="6" stroke-linejoin="round" transform="rotate(-28 50 50)">
+    <path d="M26 44h48v12H26z" fill="#dfe6ef"/>
+    <path d="M16 26h16v48H16zM68 26h16v48H68z" fill="#ffb52e"/><path d="M5 35h12v30H5zM83 35h12v30H83z" fill="#ff7a2e"/>
+    <path d="M21 34v18M73 34v18" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+  </g>`,
+)
+
+/** The filling of a sushi: salmon, avocado and egg. */
+const FILLING = `<g stroke="${OUT}" stroke-width="3" stroke-linejoin="round"><path d="M37 38h14v13H37z" fill="#ff6a3c"/><path d="M52 40h12v12H52z" fill="#9bd83f"/><path d="M41 53h20v10H41z" fill="#ffd62e"/></g>`
+/** One sushi, seen from its open end. */
+const sushiFace = (color, dark) => {
+  const grains = Array.from({ length: 13 }, (_, i) => {
+    const a = i * 2.4
+    const d = 22 + (i % 3) * 4
+    return `<ellipse cx="${(50 + Math.cos(a) * d).toFixed(1)}" cy="${(50 + Math.sin(a) * d).toFixed(1)}" rx="5.5" ry="3" transform="rotate(${(i * 67) % 180} ${(50 + Math.cos(a) * d).toFixed(1)} ${(50 + Math.sin(a) * d).toFixed(1)})"/>`
+  }).join('')
+  return `<circle cx="50" cy="50" r="44" fill="#24352f" stroke="${OUT}" stroke-width="5"/><circle cx="50" cy="50" r="35" fill="${color}"/><g fill="none" stroke="${dark}" stroke-width="2.4">${grains}</g>${FILLING}<path d="M14 38c4-11 11-19 21-23" fill="none" stroke="#6f8d80" stroke-width="5" stroke-linecap="round"/>`
+}
+const sushi = svg(sushiFace('#fffaf0', '#d9c39a'))
+
+/** Throwing it: a sushi on its way. */
+const throwIcon = svg(
+  `<g transform="translate(34 2) scale(.64)">${sushiFace('#fffaf0', '#d9c39a')}</g>
+  <path d="M8 90c2-20 12-34 28-42M26 94c2-14 8-24 20-30M46 94c1-8 5-15 12-20" fill="none" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/>
+  <path d="M8 90c2-20 12-34 28-42M26 94c2-14 8-24 20-30M46 94c1-8 5-15 12-20" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>`,
+)
+
+/** Auto Roll: round and round by itself. */
+const auto = svg(
+  `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M18 44a34 34 0 0 1 58-16M82 56a34 34 0 0 1-58 16" stroke="${OUT}" stroke-width="18"/><path d="M80 10v22H58M20 90V68h22" stroke="${OUT}" stroke-width="18"/>
+  <path d="M18 44a34 34 0 0 1 58-16M82 56a34 34 0 0 1-58 16" stroke="#ffe04a" stroke-width="8"/><path d="M80 10v22H58M20 90V68h22" stroke="#ffe04a" stroke-width="8"/></g>
+  <g transform="translate(31 31) scale(.38)">${sushiFace('#fffaf0', '#d9c39a')}</g>`,
+)
+
+/** A bowl of rice `id`. */
+function riceSvg(id) {
+  const { color, dark, fleck } = riceById(id)
+  const grains = [[28, 40], [40, 30], [52, 26], [64, 33], [74, 42], [36, 43], [50, 38], [62, 45], [46, 48], [24, 48], [78, 49]]
+    .map(([x, y], i) => `<ellipse cx="${x}" cy="${y}" rx="8" ry="4.6" transform="rotate(${(i * 53) % 180} ${x} ${y})" fill="${i % 5 === 2 ? fleck : color}" stroke="${dark}" stroke-width="2.4"/>`)
+    .join('')
+  return svg(`<path d="M14 52c0-20 16-34 36-34s36 14 36 34z" fill="${color}" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>${grains}
+  <path d="M8 50h84c0 22-14 38-30 42H38C22 88 8 72 8 50z" fill="#f0a042" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/><path d="M20 60c3 9 8 16 15 20" fill="none" stroke="#ffd59a" stroke-width="6" stroke-linecap="round"/>`)
+}
+
+/** An egg of kind `id`. */
+function eggSvg(id) {
+  const { color, spot } = EGGS.find((e) => e.id === id)
+  return svg(`<path d="M50 6c20 0 34 30 34 52S68 94 50 94 16 80 16 58 30 6 50 6z" fill="${color}" stroke="${OUT}" stroke-width="6"/>
+  <g fill="${spot}"><circle cx="38" cy="40" r="8"/><circle cx="62" cy="30" r="6"/><circle cx="66" cy="56" r="9"/><circle cx="40" cy="68" r="10"/><circle cx="60" cy="80" r="6"/><circle cx="24" cy="58" r="5"/></g>
+  <path d="M30 34c3-8 7-13 12-16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`)
+}
+
+/** Ears, behind the head: the right one, mirrored for the left. */
+const EARS = {
+  cat: 'M58 30L80 8l6 34z',
+  round: 'M66 26a13 13 0 1 1 18 18z',
+  dog: 'M74 26c16 0 18 16 14 36-10 0-14-12-16-22z',
+  bunny: 'M56 28c0-26 10-28 16-20s4 20-2 28z',
+  horn: 'M62 26L78 4l0 30z',
+}
+/** Pet `id`'s face: a cube of rice with what lies on it for hair. */
+function petSvg(id) {
+  const { body, top, ears } = petById(id)
+  const ear = `<path d="${EARS[ears]}" fill="${ears === 'horn' ? top : body}" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>`
+  return svg(`${ear}<g transform="matrix(-1 0 0 1 100 0)">${ear}</g>
+  <rect x="14" y="26" width="72" height="66" rx="18" fill="${body}" stroke="${OUT}" stroke-width="6"/>
+  <path d="M10 40c0-12 8-18 18-18h44c10 0 18 6 18 18-6 7-14 7-20 1-6 6-14 6-20 0-6 6-14 6-20 0-6 6-14 6-20-1z" fill="${top}" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="${OUT}"><ellipse cx="34" cy="60" rx="6" ry="8"/><ellipse cx="66" cy="60" rx="6" ry="8"/></g><g fill="#fff"><circle cx="36" cy="57" r="2.6"/><circle cx="68" cy="57" r="2.6"/></g>
+  <g fill="#ff8fa8" opacity=".8"><ellipse cx="25" cy="72" rx="6" ry="4"/><ellipse cx="75" cy="72" rx="6" ry="4"/></g>
+  <path d="M43 72c2 5 5 5 7 1 2 4 5 4 7-1" fill="none" stroke="${OUT}" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>`)
+}
+const petUnknown = svg(
+  `<path d="M58 30L80 8l6 34zM42 30L20 8l-6 34z" fill="#3b4258" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/><rect x="14" y="26" width="72" height="66" rx="18" fill="#3b4258" stroke="${OUT}" stroke-width="6"/>
+  <path d="M38 50c0-16 25-16 25 0 0 10-12 9-12 19M51 81v1" fill="none" stroke="#9aa6c8" stroke-width="9" stroke-linecap="round"/>`,
 )
 
 /** A chunky cog for Settings. */
@@ -114,7 +189,7 @@ const soundOff = svg(
 )
 
 
-/** XP: a chunky lightning bolt, glossy yellow with a white shine. */
+/** A chunky lightning bolt, glossy yellow with a white shine. */
 const bolt = svg(
   `<path d="M58 6L18 56h24l-8 38 48-54H56z" fill="url(#bo-g)" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
   <path d="M52 16L28 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8"/>`,
@@ -164,16 +239,6 @@ const bubble = svg(
   <path d="M54 22L34 54h13l-5 24 26-34H54z" fill="#ffd21f" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`,
 )
 
-const treadmill = svg(
-  `<path d="M58 14h30v14H70l4 44H60z" fill="#4a5578" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M6 66l64-6 22 14v14H14L6 80z" fill="url(#tm-g)" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M22 66l8 20M38 64l8 22M54 62l8 24" stroke="${OUT}" stroke-width="5"/>`,
-  vgrad('tm-g', [
-    [0, '#ffd21f'],
-    [1, '#ff9a12'],
-  ]),
-)
-
 const lock = svg(
   `<path d="M28 46V32c0-28 44-28 44 0v14" fill="none" stroke="${OUT}" stroke-width="16"/>
   <path d="M28 46V32c0-28 44-28 44 0v14" fill="none" stroke="#dfe6ef" stroke-width="7"/>
@@ -191,52 +256,30 @@ const quest = svg(
   <path d="M32 72h9" stroke="#ff6a3a" stroke-width="7" stroke-linecap="round"/>`,
 )
 
-/** A race: the chequered flag. */
+/** A zone to reach: the chequered flag. */
 const flag = svg(
   `<path d="M20 8v86" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path d="M20 8v86" stroke="#d9a25a" stroke-width="5" stroke-linecap="round"/>
   <path d="M24 12c22-10 40 10 66 0v46c-26 10-44-10-66 0z" fill="#ffffff" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
   <path d="M27 14c5-2 9-2 13-2v14c-4 0-8 0-13 2zM56 14c5 2 10 3 16 3v14c-6 0-11-1-16-3zM40 26c5 0 10 1 16 2v14c-6-2-11-3-16-3zM72 31c5 0 10-1 15-2v14c-5 2-10 2-15 2zM27 42c5-2 9-3 13-3v14c-4 0-8 0-13 2zM56 42c5 2 10 3 16 3v14c-6 0-11-1-16-4z" fill="${OUT}"/>`,
 )
 
-/** Back to the lobby. */
-const home = svg(
-  `<path d="M20 48v44h60V48" fill="#fff3d6" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M50 8L6 50l10 9 34-32 34 32 10-9z" fill="url(#ho-g)" stroke="${OUT}" stroke-width="6" stroke-linejoin="round"/>
-  <path d="M41 92V64h18v28z" fill="#a8652a" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`,
-  vgrad('ho-g', [
-    [0, '#ff7a6b'],
-    [1, '#d92c3f'],
-  ]),
-)
-
-/** Three segments of a body, in its colours, for the shop and the unlock buttons. */
-function bodySvg(id) {
-  const { color } = bodyById(id)
-  const segment = (x, r) =>
-    `<path d="M${x - 9} ${66 + r * 0.3}v14M${x + 9} ${66 + r * 0.3}v14" stroke="${OUT}" stroke-width="13" stroke-linecap="round"/><path d="M${x - 9} ${66 + r * 0.3}v14M${x + 9} ${66 + r * 0.3}v14" stroke="#79bdf5" stroke-width="6" stroke-linecap="round"/>
-    <circle cx="${x}" cy="52" r="${r}" fill="${color}" stroke="${OUT}" stroke-width="5"/><path d="M${x - r * 0.7} 64q${r * 0.7} ${r * 0.6} ${r * 1.4} 0" fill="#fff4d0" opacity=".85"/><ellipse cx="${x}" cy="39" rx="${r * 0.45}" ry="${r * 0.26}" fill="#000" opacity=".28"/>`
-  return svg(`${segment(20, 16)}${segment(44, 19)}${segment(72, 22)}`)
-}
-
-/** The emotes' faces: a little centipede's head, feelers and all, flat colours only. */
-const face = (color, dark, features) =>
-  svg(`<g fill="none" stroke-linecap="round" stroke="${OUT}"><path d="M36 28L26 10M64 28L74 10" stroke-width="7"/></g>
-  <g fill="${dark}" stroke="${OUT}" stroke-width="4"><circle cx="25" cy="10" r="7"/><circle cx="75" cy="10" r="7"/></g>
-  <circle cx="50" cy="57" r="36" fill="${color}" stroke="${OUT}" stroke-width="6"/>
-  <path d="M22 50c3-9 9-15 17-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>${features}`)
+/** The emotes' faces: sushi with moods, flat colours only. */
+const face = (color, features) =>
+  svg(`<circle cx="50" cy="51" r="45" fill="#24352f" stroke="${OUT}" stroke-width="5"/><circle cx="50" cy="55" r="36" fill="${color}"/>
+  <path d="M22 48c3-9 9-15 17-18" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"/>${features}`)
 const line = (d, width = 6, color = OUT) => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`
 const EYES = `<g fill="${OUT}"><circle cx="37" cy="52" r="6"/><circle cx="63" cy="52" r="6"/></g>`
 const SHUT = line('M30 54c3-6 11-6 14 0M56 54c3-6 11-6 14 0')
 const MOUTH = `<path d="M30 63h40c0 14-9 22-20 22s-20-8-20-22z" fill="#8c1230" stroke="${OUT}" stroke-width="5" stroke-linejoin="round"/>`
 const EMOTE_SVGS = {
-  hi: face('#8fe04c', '#4fa32a', `${EYES}${line('M36 68c7 9 21 9 28 0')}`),
-  laugh: face('#ffd63a', '#f09a12', `${SHUT}${MOUTH}<path d="M38 80c7-7 17-7 24 0-7 6-17 6-24 0z" fill="#ff6f8d"/>`),
-  dance: face('#ff8ad0', '#d13d95', `${EYES}${MOUTH}${line('M84 34V60M84 34l10 4', 5)}<ellipse cx="80" cy="61" rx="7" ry="5" fill="${OUT}"/>`),
-  roll: face('#66c6ff', '#2583d6', `${line('M44 52a7 7 0 1 1-7-7a4 4 0 1 1 0 7M70 52a7 7 0 1 1-7-7a4 4 0 1 1 0 7', 4)}<circle cx="50" cy="73" r="8" fill="#8c1230" stroke="${OUT}" stroke-width="5"/>`),
-  cry: face('#7fb2ff', '#3f6fd0', `${SHUT}${line('M36 78c7-10 21-10 28 0')}<path d="M32 60c-8 11-6 18 0 18s8-7 0-18zM68 60c-8 11-6 18 0 18s8-7 0-18z" fill="#e3f4ff" stroke="${OUT}" stroke-width="3"/>`),
-  angry: face('#ff5a4a', '#b81f1f', `${EYES}${line('M27 40l17 8M73 40l-17 8', 7)}${line('M34 76l8-7 8 7 8-7 8 7')}`),
-  sleep: face('#b79bff', '#7650d6', `${line('M30 53c4 5 10 5 14 0M56 53c4 5 10 5 14 0')}<circle cx="50" cy="72" r="6" fill="#4b2a96" stroke="${OUT}" stroke-width="4"/>${line('M74 24h14L74 40h14', 9)}${line('M74 24h14L74 40h14', 4, '#fff')}`),
-  toot: face('#b6d64a', '#7b9a20', `${line('M30 52h14')}<circle cx="63" cy="52" r="6" fill="${OUT}"/>${line('M38 72c8 6 18 4 24-4')}<g fill="#e9f7b0" stroke="${OUT}" stroke-width="4"><circle cx="84" cy="80" r="11"/><circle cx="70" cy="88" r="8"/></g>`),
+  hi: face('#8fe04c', `${EYES}${line('M36 68c7 9 21 9 28 0')}`),
+  laugh: face('#ffd63a', `${SHUT}${MOUTH}<path d="M38 80c7-7 17-7 24 0-7 6-17 6-24 0z" fill="#ff6f8d"/>`),
+  dance: face('#ff8ad0', `${EYES}${MOUTH}${line('M84 34V60M84 34l10 4', 5)}<ellipse cx="80" cy="61" rx="7" ry="5" fill="${OUT}"/>`),
+  roll: face('#66c6ff', `${line('M44 52a7 7 0 1 1-7-7a4 4 0 1 1 0 7M70 52a7 7 0 1 1-7-7a4 4 0 1 1 0 7', 4)}<circle cx="50" cy="73" r="8" fill="#8c1230" stroke="${OUT}" stroke-width="5"/>`),
+  cry: face('#7fb2ff', `${SHUT}${line('M36 78c7-10 21-10 28 0')}<path d="M32 60c-8 11-6 18 0 18s8-7 0-18zM68 60c-8 11-6 18 0 18s8-7 0-18z" fill="#e3f4ff" stroke="${OUT}" stroke-width="3"/>`),
+  angry: face('#ff5a4a', `${EYES}${line('M27 40l17 8M73 40l-17 8', 7)}${line('M34 76l8-7 8 7 8-7 8 7')}`),
+  sleep: face('#b79bff', `${line('M30 53c4 5 10 5 14 0M56 53c4 5 10 5 14 0')}<circle cx="50" cy="72" r="6" fill="#4b2a96" stroke="${OUT}" stroke-width="4"/>${line('M74 24h14L74 40h14', 9)}${line('M74 24h14L74 40h14', 4, '#fff')}`),
+  toot: face('#b6d64a', `${line('M30 52h14')}<circle cx="63" cy="52" r="6" fill="${OUT}"/>${line('M38 72c8 6 18 4 24-4')}<g fill="#e9f7b0" stroke="${OUT}" stroke-width="4"><circle cx="84" cy="80" r="11"/><circle cx="70" cy="88" r="8"/></g>`),
 }
 
 /** The funny hats, flat colours only. `part` is a shape with the black line round it. */
@@ -253,13 +296,13 @@ const HAT_SVGS = {
 }
 
 /** Icons that come in sets: `<set>:<id>`. */
-const SETS = { body: bodySvg, emote: (id) => EMOTE_SVGS[id], hat: (id) => HAT_SVGS[id] }
+const SETS = { rice: riceSvg, egg: eggSvg, pet: petSvg, emote: (id) => EMOTE_SVGS[id], hat: (id) => HAT_SVGS[id] }
 
-export const ICON_SVGS = { trophy, legs, bolt, shop, calendar, gift, bubble, treadmill, lock, settings, close, arrowDown, check, sound, soundOff, quest, home, flag }
+export const ICON_SVGS = { trophy, cash, power, sushi, throw: throwIcon, auto, rice: riceSvg('white'), egg: eggSvg('rice'), pets: petSvg('ricecat'), petUnknown, bolt, shop, calendar, gift, bubble, lock, settings, close, arrowDown, check, sound, soundOff, quest, flag }
 
 const urlCache = new Map()
 
-/** `data:` URL for an icon name, `body:<id>` for a body, `emote:<id>` for an emote or `hat:<id>` for a hat. */
+/** `data:` URL for an icon name, or `rice:<id>`, `egg:<id>`, `pet:<id>`, `emote:<id>` or `hat:<id>`. */
 export function iconUrl(name) {
   if (IMAGE_ICONS[name]) return IMAGE_ICONS[name]
   let url = urlCache.get(name)

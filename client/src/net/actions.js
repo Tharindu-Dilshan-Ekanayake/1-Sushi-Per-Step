@@ -17,25 +17,29 @@ export function send(type, payload) {
 }
 
 export const actions = {
-  /** Got on treadmill `index`; hopped off it. */
-  run: (index) => send('run', { index }),
-  hop: () => send('hop'),
-  /** Pops the treadmill bubble `id`. */
+  /** Hands on cart `index` at the gym; off it. */
+  train: (index) => send('train', { index }),
+  leave: () => send('leave'),
+  /** Lets the sushi go, the meter stopped at `timing` (0 to 1). */
+  throw: (timing) => send('throw', { timing }),
+  /** Pops the gym's bubble `id`. */
   pop: (id) => send('pop', { id }),
-  /** Unlocks (with Wins, at its stand) or puts on body `id`. */
+  /** Buys rice `id`, at its shelf; rolls it from now on. */
   unlock: (id) => send('unlock', { id }),
-  equip: (id) => send('equip', { id }),
+  use: (id) => send('use', { id }),
+  /** Opens egg `id`, standing at it. */
+  hatch: (id) => send('hatch', { id }),
+  /** Takes pet `id` along or leaves it; without one, the three strongest. */
+  pet: (id) => send('pet', { id }),
   /** Puts on hat `id`; '' takes it off. */
   wear: (id) => send('wear', { id }),
-  /** Buys `sku` (balance.js PRODUCTS) with Wins. */
+  /** Buys `sku` (balance.js PRODUCTS) with Cash. */
   buy: (sku) => send('buy', { sku }),
   rebirth: () => send('rebirth'),
   claimDaily: () => send('claimDaily'),
   claimPlaytime: (index) => send('claimPlaytime', { index }),
   /** Collects today's quest `index`, or the bonus after the last. */
   claimQuest: (index) => send('claimQuest', { index }),
-  /** Calls a race, or joins the one somebody called. */
-  race: () => send('race'),
   /** A rewarded ad Bloxity says was watched; the server verifies the token. */
   adReward: (placement, rewardToken) => send('adReward', { placement, rewardToken }),
 }
